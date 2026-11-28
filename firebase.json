@@ -1,0 +1,41 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "aquera-d4fa5",
+          "appId": "1:364255324993:android:8bf4c380085c81d7904fc0",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "aquera-d4fa5",
+          "configurations": {
+            "android": "1:364255324993:android:8bf4c380085c81d7904fc0",
+            "ios": "1:364255324993:ios:cc5c460d0222e802904fc0",
+            "web": "1:364255324993:web:ec5b34531b0b1696904fc0",
+            "windows": "1:364255324993:web:7bde2f7a29df42a8904fc0"
+          }
+        }
+      }
+    }
+  }
+}

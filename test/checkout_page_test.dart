@@ -1,0 +1,589 @@
+import 'package:aquera/features/authentication/providers/auth_provider.dart';
+import 'package:aquera/features/cart/providers/cart_provider.dart';
+import 'package:aquera/features/checkout/presentation/checkout_page.dart';
+import 'package:aquera/features/delivery_slots/providers/delivery_slot_provider.dart';
+import 'package:aquera/features/orders/providers/order_provider.dart';
+import 'package:aquera/features/products/providers/product_provider.dart';
+import 'package:aquera/models/app_user.dart';
+import 'package:aquera/models/cart_item.dart';
+import 'package:aquera/models/delivery_slot.dart';
+import 'package:aquera/models/order.dart';
+import 'package:aquera/models/product.dart';
+import 'package:aquera/services/auth_service.dart';
+import 'package:aquera/services/delivery_slot_service.dart';
+import 'package:aquera/services/firestore_order_service.dart';
+import 'package:aquera/services/product_service.dart';
+import 'package:aquera/services/users_service.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  testWidgets('delivery checkout selects an area and requires street details', (
+    tester,
+  ) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService();
+    final slotDate = DateTime.now().add(const Duration(days: 1));
+    final slot = DeliverySlot(
+      id: DeliverySlot.idFor(slotDate),
+      startsAt: slotDate,
+      capacity: 5,
+      bookedCount: 0,
+      isOpen: true,
+    );
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(
+      tester,
+      cart,
+      orderService,
+      slotService: _FakeDeliverySlotService(slots: [slot]),
+    );
+
+    await tester.tap(find.text('Delivery'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bucana, Davao City'), findsOneWidget);
+    expect(find.text('Davao Region, Mindanao'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller!
+          .text,
+      '12 Sample Street',
+    );
+    expect(find.text('House number and street'), findsOneWidget);
+
+    final slotLabel =
+        '${slot.dateLabel} at ${slot.timeLabel} (${slot.availableCount} spots)';
+    final slotField = find.byKey(const ValueKey('delivery-slot-field'));
+    await tester.ensureVisible(slotField);
+    await tester.tap(slotField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(slotLabel));
+    await tester.pumpAndSettle();
+    await _selectExistingContainers(tester, 1);
+    await tester.enterText(find.byType(TextFormField).first, '');
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter your house number and street.'), findsOneWidget);
+    expect(orderService.createdOrder, isNull);
+  });
+
+  testWidgets('pickup can proceed while delivery schedules are loading', (
+    tester,
+  ) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService();
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(
+      tester,
+      cart,
+      orderService,
+      slotService: _FakeDeliverySlotService(pending: true),
+    );
+
+    await _selectExistingContainers(tester, 1);
+    expect(find.text('Cash on Pickup'), findsOneWidget);
+    final placeOrder = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Place order'),
+    );
+    expect(placeOrder.onPressed, isNotNull);
+
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.paymentMethod, Order.cashOnPickup);
+    expect(orderService.fulfillment, 'Pickup');
+    expect(cart.items, isEmpty);
+    expect(find.text('Cash is due at handover'), findsOneWidget);
+  });
+
+  testWidgets('delivery selects a real slot and uses cash on delivery', (
+    tester,
+  ) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService();
+    final slotDate = DateTime.now().add(const Duration(days: 1));
+    final slot = DeliverySlot(
+      id: DeliverySlot.idFor(slotDate),
+      startsAt: slotDate,
+      capacity: 5,
+      bookedCount: 1,
+      isOpen: true,
+    );
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(
+      tester,
+      cart,
+      orderService,
+      slotService: _FakeDeliverySlotService(slots: [slot]),
+    );
+    await tester.tap(find.text('Delivery'));
+    await tester.pumpAndSettle();
+
+    final slotLabel =
+        '${slot.dateLabel} at ${slot.timeLabel} (${slot.availableCount} spots)';
+    final slotField = find.byKey(const ValueKey('delivery-slot-field'));
+    await tester.ensureVisible(slotField);
+    await tester.tap(slotField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(slotLabel));
+    await tester.pumpAndSettle();
+    await _selectExistingContainers(tester, 1);
+    expect(find.text('Cash on Delivery'), findsOneWidget);
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.fulfillment, 'Delivery');
+    expect(orderService.paymentMethod, Order.cashOnDelivery);
+    expect(orderService.deliverySlotId, slot.id);
+    expect(orderService.deliveryAddress, contains('12 Sample Street'));
+    expect(orderService.deliveryAddress, contains('Bucana, Davao City'));
+    expect(orderService.createdOrder?.fee, 0);
+    expect(orderService.createdOrder?.total, 25);
+    expect(find.text('Cash is due at handover'), findsOneWidget);
+    expect(cart.items, isEmpty);
+  });
+
+  testWidgets('delivery below three gallons includes the delivery fee', (
+    tester,
+  ) async {
+    final product = const Product(
+      id: 'product-1',
+      name: 'Purified water',
+      type: 'purified',
+      size: Product.oneGallonSize,
+      price: 10,
+      containerPrice: 15,
+    );
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService();
+    final slotDate = DateTime.now().add(const Duration(days: 1));
+    final slot = DeliverySlot(
+      id: DeliverySlot.idFor(slotDate),
+      startsAt: slotDate,
+      capacity: 5,
+      bookedCount: 0,
+      isOpen: true,
+    );
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(
+      tester,
+      cart,
+      orderService,
+      product: product,
+      slotService: _FakeDeliverySlotService(slots: [slot]),
+    );
+    await tester.tap(find.text('Delivery'));
+    await tester.pumpAndSettle();
+    final slotLabel =
+        '${slot.dateLabel} at ${slot.timeLabel} (${slot.availableCount} spots)';
+    final slotField = find.byKey(const ValueKey('delivery-slot-field'));
+    await tester.ensureVisible(slotField);
+    await tester.tap(slotField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(slotLabel));
+    await tester.pumpAndSettle();
+    await _selectExistingContainers(tester, 1);
+
+    expect(
+      find.text('Orders under 3 gallons include a PHP 10.00 delivery fee.'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.createdOrder?.fee, 10);
+    expect(orderService.createdOrder?.total, 20);
+  });
+
+  testWidgets('delivery at three gallons waives the delivery fee', (
+    tester,
+  ) async {
+    final product = const Product(
+      id: 'product-1',
+      name: 'Purified water',
+      type: 'purified',
+      size: Product.oneGallonSize,
+      price: 10,
+      containerPrice: 15,
+    );
+    final cart = CartProvider()
+      ..add('product-1')
+      ..setQuantity('product-1', 3);
+    final orderService = _FakeOrderService();
+    final slotDate = DateTime.now().add(const Duration(days: 1));
+    final slot = DeliverySlot(
+      id: DeliverySlot.idFor(slotDate),
+      startsAt: slotDate,
+      capacity: 5,
+      bookedCount: 0,
+      isOpen: true,
+    );
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(
+      tester,
+      cart,
+      orderService,
+      product: product,
+      slotService: _FakeDeliverySlotService(slots: [slot]),
+    );
+    await tester.tap(find.text('Delivery'));
+    await tester.pumpAndSettle();
+    final slotLabel =
+        '${slot.dateLabel} at ${slot.timeLabel} (${slot.availableCount} spots)';
+    final slotField = find.byKey(const ValueKey('delivery-slot-field'));
+    await tester.ensureVisible(slotField);
+    await tester.tap(slotField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(slotLabel));
+    await tester.pumpAndSettle();
+    await _selectExistingContainers(tester, 3);
+
+    expect(
+      find.text('Delivery is free for orders of 3 gallons or more.'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.createdOrder?.fee, 0);
+    expect(orderService.createdOrder?.total, 30);
+  });
+
+  testWidgets('missing containers require confirmation and are charged', (
+    tester,
+  ) async {
+    final cart = CartProvider()
+      ..add('product-1')
+      ..setQuantity('product-1', 2);
+    final orderService = _FakeOrderService();
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, orderService);
+    await _selectExistingContainers(tester, 1);
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add matching containers?'), findsOneWidget);
+    expect(find.textContaining('1 × 5-gallon jug — PHP 15.00'), findsOneWidget);
+    await tester.tap(find.text('Go back and change'));
+    await tester.pumpAndSettle();
+    expect(orderService.newContainerCounts, isNull);
+    expect(cart.items, hasLength(1));
+
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue to checkout'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.newContainerCounts, {'product-1': 1});
+    expect(orderService.createdOrder?.total, 65);
+    expect(cart.items, isEmpty);
+  });
+
+  testWidgets('leaving checkout asks for confirmation first', (tester) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService();
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, orderService, openAsRoute: true);
+    await tester.tap(find.text('Open checkout'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Go back from checkout?'), findsOneWidget);
+    await tester.tap(find.text('Stay in checkout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Checkout'), findsOneWidget);
+    expect(cart.items, hasLength(1));
+  });
+
+  testWidgets('order failure shows feedback and preserves the cart', (
+    tester,
+  ) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService()
+      ..failure = const OrderException('That delivery slot is full.');
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, orderService);
+    await _selectExistingContainers(tester, 1);
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unable to place order'), findsOneWidget);
+    expect(find.text('That delivery slot is full.'), findsOneWidget);
+    expect(cart.items, hasLength(1));
+    expect(find.text('Thank you!'), findsNothing);
+  });
+}
+
+Future<void> _pumpCheckout(
+  WidgetTester tester,
+  CartProvider cart,
+  _FakeOrderService orderService, {
+  Product? product,
+  _FakeDeliverySlotService? slotService,
+  bool openAsRoute = false,
+}) async {
+  final checkoutProduct =
+      product ??
+      const Product(
+        id: 'product-1',
+        name: 'Purified water',
+        type: 'purified',
+        size: Product.fiveGallonSize,
+        price: 25,
+        containerPrice: 15,
+      );
+  orderService
+    ..size = checkoutProduct.size
+    ..unitPrice = checkoutProduct.price;
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider.withInitialProfile(
+            auth: _FakeAuthGateway(),
+            users: _FakeUsersGateway(),
+            profile: const AppUser(
+              uid: 'customer-1',
+              name: 'Customer',
+              email: 'customer@example.com',
+              phone: '09171234567',
+              role: AppUser.customerRole,
+              address: CustomerAddress(
+                houseNumberStreet: '12 Sample Street',
+                barangay: 'Bucana',
+                city: 'Davao City',
+                province: 'Davao Region',
+              ),
+            ),
+          ),
+        ),
+        ChangeNotifierProvider.value(value: cart),
+        ChangeNotifierProvider(
+          create: (_) => ProductProvider(
+            service: _FakeProductService(product: checkoutProduct),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => OrderProvider(service: orderService),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => DeliverySlotProvider(
+            service: slotService ?? _FakeDeliverySlotService(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        home: openAsRoute ? const _CheckoutLaunchPage() : const CheckoutPage(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectExistingContainers(WidgetTester tester, int count) async {
+  final field = find.byKey(const ValueKey('container-count-product-1'));
+  await tester.ensureVisible(field);
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  final label = '$count ${count == 1 ? 'container' : 'containers'}';
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
+class _CheckoutLaunchPage extends StatelessWidget {
+  const _CheckoutLaunchPage();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const CheckoutPage()),
+        ),
+        child: const Text('Open checkout'),
+      ),
+    ),
+  );
+}
+
+class _FakeAuthGateway implements AuthGateway {
+  @override
+  User? get currentUser => null;
+
+  @override
+  Stream<User?> get authStateChanges => const Stream<User?>.empty();
+
+  @override
+  Future<User> register(String email, String password) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> sendPasswordReset(String email) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<User> signIn(String email, String password) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<User?> signInWithGoogle() async => throw UnimplementedError();
+}
+
+class _FakeUsersGateway implements UsersGateway {
+  @override
+  Future<AppUser?> getProfile(String uid) async => null;
+
+  @override
+  Future<void> createCustomerProfile({
+    required String uid,
+    required String name,
+    required String email,
+    String phone = '',
+    CustomerAddress address = const CustomerAddress(),
+    String landmark = '',
+    String deliveryInstructions = '',
+  }) async {}
+
+  @override
+  Future<void> updateProfile(AppUser user) async {}
+}
+
+class _FakeProductService implements ProductService {
+  final Product product;
+
+  _FakeProductService({required this.product});
+
+  @override
+  Stream<List<Product>> watchProducts() => Stream.value([product]);
+
+  @override
+  Future<void> add(Product product) async {}
+
+  @override
+  Future<void> update(Product product) async {}
+
+  @override
+  Future<void> setAvailable(String id, bool value) async {}
+
+  @override
+  Future<void> setArchived(String id, bool archived) async {}
+}
+
+class _FakeDeliverySlotService implements DeliverySlotService {
+  final List<DeliverySlot> slots;
+  final bool pending;
+
+  _FakeDeliverySlotService({this.slots = const [], this.pending = false});
+
+  @override
+  Stream<List<DeliverySlot>> watchSlots() =>
+      pending ? const Stream.empty() : Stream.value(slots);
+
+  @override
+  Future<void> saveSlot(DeliverySlot slot) async {}
+}
+
+class _FakeOrderService implements FirestoreOrderService {
+  String size = Product.fiveGallonSize;
+  double unitPrice = 25;
+  OrderException? failure;
+  String? fulfillment;
+  String? paymentMethod;
+  String? deliveryAddress;
+  String? deliverySlotId;
+  Map<String, int>? newContainerCounts;
+  Order? createdOrder;
+
+  @override
+  Future<Order> createOrder({
+    required String userId,
+    required List<CartItem> cartItems,
+    required Map<String, int> newContainerCounts,
+    required String fulfillment,
+    required String paymentMethod,
+    String deliveryAddress = '',
+    String recipientName = '',
+    String recipientPhone = '',
+    String deliverySlotId = '',
+  }) async {
+    this.fulfillment = fulfillment;
+    this.paymentMethod = paymentMethod;
+    this.deliveryAddress = deliveryAddress;
+    this.deliverySlotId = deliverySlotId;
+    this.newContainerCounts = newContainerCounts;
+    if (failure != null) throw failure!;
+
+    final items = cartItems
+        .map(
+          (item) => OrderItem(
+            productId: item.productId,
+            name: 'Purified water',
+            size: size,
+            unitPrice: unitPrice,
+            quantity: item.quantity,
+            containerQuantity: newContainerCounts[item.productId]!,
+            containerUnitPrice: newContainerCounts[item.productId] == 0
+                ? 0
+                : 15,
+          ),
+        )
+        .toList(growable: false);
+    final subtotal = items.fold<double>(
+      0,
+      (total, item) => total + item.subtotal,
+    );
+    final volumeMilliGallons =
+        (Product.waterVolumeMilliGallonsBySize[size] ?? 0) *
+        cartItems.fold<int>(0, (total, item) => total + item.quantity);
+    final fee =
+        fulfillment == 'Delivery' &&
+            volumeMilliGallons < Product.minimumDeliveryVolumeMilliGallons
+        ? Order.deliveryFee
+        : 0.0;
+    createdOrder = Order(
+      id: 'AQ-20261125-abcdefghijklmnopqrst',
+      userId: userId,
+      items: items,
+      fulfillment: fulfillment,
+      fee: fee,
+      total: subtotal + fee,
+      paymentMethod: paymentMethod,
+      createdAt: DateTime(2026, 11, 25),
+    );
+    return createdOrder!;
+  }
+
+  @override
+  Stream<Order?> watchOrder(String orderId) => const Stream.empty();
+
+  @override
+  Stream<List<OrderStatusHistory>> watchStatusHistory(String orderId) =>
+      const Stream.empty();
+
+  @override
+  Stream<List<Order>> watchUserOrders(String userId) => const Stream.empty();
+}

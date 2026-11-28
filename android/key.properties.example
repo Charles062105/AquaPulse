@@ -1,0 +1,4 @@
+storePassword=REPLACE_WITH_LOCAL_VALUE
+keyPassword=REPLACE_WITH_LOCAL_VALUE
+keyAlias=REPLACE_WITH_KEY_ALIAS
+storeFile=C:\\secure\\path\\aquera-upload-key.jks

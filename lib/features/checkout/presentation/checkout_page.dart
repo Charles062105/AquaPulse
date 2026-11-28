@@ -1,0 +1,704 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app/app_dialogs.dart';
+import '../../../app/app_constants.dart';
+import '../../../app/routes.dart';
+import '../../../app/validators.dart';
+import '../../../models/cart_item.dart';
+import '../../../models/order.dart';
+import '../../../models/product.dart';
+import '../../authentication/providers/auth_provider.dart';
+import '../../cart/providers/cart_provider.dart';
+import '../../delivery_slots/providers/delivery_slot_provider.dart';
+import '../../orders/presentation/order_confirmation_page.dart';
+import '../../orders/providers/order_provider.dart';
+import '../../products/providers/product_provider.dart';
+
+class CheckoutPage extends StatefulWidget {
+  const CheckoutPage({super.key});
+
+  @override
+  State<CheckoutPage> createState() => _CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<CheckoutPage> {
+  static const _deliveryAreas = {
+    'Bucana, Davao City': 'Bucana, Davao City, Davao Region, Mindanao',
+  };
+
+  final _formKey = GlobalKey<FormState>();
+  final _address = TextEditingController();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  String _fulfillment = 'Pickup';
+  String _payment = Order.cashOnPickup;
+  String? _deliveryArea = _deliveryAreas.keys.first;
+  String? _deliverySlotId;
+  final Map<String, int?> _existingContainerCounts = {};
+  bool _allowPop = false;
+  bool _confirmingLeave = false;
+
+  bool get _isDelivery => _fulfillment == 'Delivery';
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = context.read<AuthProvider>().profile;
+    if (profile == null) return;
+    _name.text = profile.name;
+    _phone.text = profile.phone;
+    _address.text = profile.address.houseNumberStreet;
+  }
+
+  String get _paymentMethod =>
+      _isDelivery ? Order.cashOnDelivery : Order.cashOnPickup;
+
+  @override
+  void dispose() {
+    _address.dispose();
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  String get _fullDeliveryAddress =>
+      '${_address.text.trim()}, ${_deliveryAreas[_deliveryArea] ?? ''}';
+
+  void _setFulfillment(String value) {
+    setState(() {
+      _fulfillment = value;
+      _payment = _paymentMethod;
+      if (value == 'Pickup') _deliverySlotId = null;
+    });
+  }
+
+  Future<void> _placeOrder() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final cart = context.read<CartProvider>();
+    final products = {
+      for (final product in context.read<ProductProvider>().allProducts)
+        product.id: product,
+    };
+    final newContainerCounts = <String, int>{};
+    for (final item in cart.items) {
+      final existingCount = _existingContainerCounts[item.productId];
+      if (existingCount == null) {
+        await _showError(
+          'Choose how many ${products[item.productId]?.sizeLabel ?? 'matching'} containers you already have.',
+        );
+        return;
+      }
+      final needed = item.quantity - existingCount;
+      final product = products[item.productId];
+      if (needed > 0 &&
+          (product?.containerPrice == null || product!.containerPrice! <= 0)) {
+        await _showError(
+          'A new-container price is not set for ${product?.sizeLabel ?? 'this size'}. Please contact the store or go back and change your order.',
+        );
+        return;
+      }
+      newContainerCounts[item.productId] = needed;
+    }
+
+    final containerSummary = _containerPurchaseSummary(
+      cart.items,
+      products,
+      newContainerCounts,
+    );
+    if (containerSummary.isNotEmpty) {
+      final confirmed = await showConfirmationDialog(
+        context,
+        title: 'Add matching containers?',
+        message:
+            '$containerSummary\n\nContinue with these one-time container purchases?',
+        confirmLabel: 'Continue to checkout',
+        cancelLabel: 'Go back and change',
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    final auth = context.read<AuthProvider>();
+    final userId = auth.profile?.uid ?? auth.user?.uid;
+    if (userId == null) {
+      await _showError('Sign in before placing an order.');
+      return;
+    }
+
+    final orderProvider = context.read<OrderProvider>();
+    final order = await orderProvider.createOrder(
+      userId: userId,
+      cartItems: cart.items,
+      newContainerCounts: newContainerCounts,
+      fulfillment: _fulfillment,
+      paymentMethod: _payment,
+      deliveryAddress: _isDelivery ? _fullDeliveryAddress : '',
+      recipientName: _name.text,
+      recipientPhone: _phone.text,
+      deliverySlotId: _deliverySlotId ?? '',
+    );
+    if (!mounted) return;
+    if (order == null) {
+      await _showError(
+        orderProvider.error ?? 'Could not place the order. Try again.',
+      );
+      return;
+    }
+    cart.clear();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => OrderConfirmationPage(order: order)),
+      (route) => route.isFirst,
+    );
+  }
+
+  Future<void> _showError(String message) async {
+    if (!mounted) return;
+    await showAppFeedback(
+      context,
+      title: 'Unable to place order',
+      message: message,
+      isError: true,
+    );
+  }
+
+  Future<void> _confirmLeaveCheckout() async {
+    if (_confirmingLeave) return;
+    _confirmingLeave = true;
+    try {
+      final confirmed = await showConfirmationDialog(
+        context,
+        title: 'Go back from checkout?',
+        message: 'Your cart will stay saved, but delivery and container selections will need to be entered again.',
+        confirmLabel: 'Go back',
+        cancelLabel: 'Stay in checkout',
+      );
+      if (!confirmed || !mounted) return;
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
+    } finally {
+      _confirmingLeave = false;
+    }
+  }
+
+  String _containerPurchaseSummary(
+    List<CartItem> cartItems,
+    Map<String, Product> products,
+    Map<String, int> newContainerCounts,
+  ) {
+    final lines = <String>[];
+    for (final item in cartItems) {
+      final count = newContainerCounts[item.productId] ?? 0;
+      if (count == 0) continue;
+      final product = products[item.productId]!;
+      final price = product.containerPrice!;
+      lines.add(
+        '$count × ${product.containerLabel}${count == 1 ? '' : 's'}'
+        ' — PHP ${(count * price).toStringAsFixed(2)}',
+      );
+    }
+    return lines.join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+    final orderProvider = context.watch<OrderProvider>();
+    final slots = context.watch<DeliverySlotProvider>();
+    final productProvider = context.watch<ProductProvider>();
+    final products = {
+      for (final product in productProvider.allProducts) product.id: product,
+    };
+    final subtotal = cart.items.fold<double>(
+      0,
+      (sum, item) =>
+          sum + (products[item.productId]?.price ?? 0) * item.quantity,
+    );
+    final containerSubtotal = cart.items.fold<double>(0, (sum, item) {
+      final existingCount = _existingContainerCounts[item.productId];
+      final missingCount = existingCount == null
+          ? 0
+          : item.quantity - existingCount;
+      final containerPrice = products[item.productId]?.containerPrice ?? 0;
+      return sum + missingCount * containerPrice;
+    });
+    final volumeMilliGallons = cart.items.fold<int>(
+      0,
+      (total, item) =>
+          total +
+          (products[item.productId]?.volumeMilliGallons ?? 0) * item.quantity,
+    );
+    final containerPricingBlocked = cart.items.any((item) {
+      final existingCount = _existingContainerCounts[item.productId];
+      if (existingCount == null || existingCount == item.quantity) return false;
+      final price = products[item.productId]?.containerPrice;
+      return price == null || price <= 0;
+    });
+    final hasUnavailableItem = cart.items.any(
+      (item) => products[item.productId]?.isOrderable != true,
+    );
+    final catalogBlocked =
+        productProvider.loading ||
+        productProvider.loadError != null ||
+        hasUnavailableItem;
+    final scheduleBlocked =
+        _isDelivery &&
+        (slots.loading || slots.error != null || slots.availableSlots.isEmpty);
+    final deliveryFee =
+        _isDelivery &&
+            volumeMilliGallons < Product.minimumDeliveryVolumeMilliGallons
+        ? AppConstants.deliveryFee
+        : 0.0;
+
+    return PopScope<Object?>(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_allowPop) unawaited(_confirmLeaveCheckout());
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Checkout')),
+        body: cart.items.isEmpty
+            ? const Center(child: Text('Your cart is empty.'))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Fulfillment',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'Pickup', label: Text('Pickup')),
+                          ButtonSegment(
+                            value: 'Delivery',
+                            label: Text('Delivery'),
+                          ),
+                        ],
+                        selected: {_fulfillment},
+                        onSelectionChanged: (selection) =>
+                            _setFulfillment(selection.first),
+                      ),
+                      if (productProvider.loading)
+                        const _CheckoutNotice(
+                          icon: Icons.sync,
+                          message: 'Checking product availability...',
+                        )
+                      else if (productProvider.loadError != null)
+                        _CheckoutNotice(
+                          icon: Icons.cloud_off_outlined,
+                          message:
+                              'Product availability could not be checked. ${productProvider.loadError}',
+                          actionLabel: 'Retry',
+                          onAction: productProvider.reload,
+                          isError: true,
+                        )
+                      else if (hasUnavailableItem)
+                        _CheckoutNotice(
+                          icon: Icons.remove_shopping_cart_outlined,
+                          message: 'A cart item is no longer available. Review your cart before placing the order.',
+                          actionLabel: 'Review cart',
+                          onAction: () =>
+                              Navigator.pushNamed(context, AppRoutes.cart),
+                          isError: true,
+                        ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Containers',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'For each refill, tell us how many matching containers you already have. Any missing containers are charged as one-time purchases.',
+                      ),
+                      const SizedBox(height: 8),
+                      ...cart.items.map((item) {
+                        final product = products[item.productId];
+                        if (product == null) {
+                          return const _CheckoutNotice(
+                            icon: Icons.error_outline,
+                            message: 'A cart product is unavailable; return to the cart to review it.',
+                            isError: true,
+                          );
+                        }
+                        final existingCount =
+                            _existingContainerCounts[item.productId];
+                        final missingCount = existingCount == null
+                            ? 0
+                            : item.quantity - existingCount;
+                        final containerPrice = product.containerPrice;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${product.sizeLabel} · ${item.quantity} refill${item.quantity == 1 ? '' : 's'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<int>(
+                                    key: ValueKey(
+                                      'container-count-${item.productId}',
+                                    ),
+                                    initialValue: existingCount,
+                                    decoration: InputDecoration(
+                                      labelText: 'How many matching containers do you have?',
+                                      border: const OutlineInputBorder(),
+                                      errorMaxLines: 2,
+                                    ),
+                                    items: List.generate(
+                                      item.quantity + 1,
+                                      (count) => DropdownMenuItem(
+                                        value: count,
+                                        child: Text(
+                                          '$count ${count == 1 ? 'container' : 'containers'}',
+                                        ),
+                                      ),
+                                    ),
+                                    onChanged: (value) => setState(() {
+                                      _existingContainerCounts[item.productId] =
+                                          value;
+                                    }),
+                                    validator: (value) => value == null
+                                        ? 'Tell us how many matching containers you already have.'
+                                        : null,
+                                  ),
+                                  if (existingCount != null &&
+                                      missingCount > 0 &&
+                                      (containerPrice == null ||
+                                          containerPrice <= 0))
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        'The new-container price for this size is not set. Please ask the store before continuing.',
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
+                                    )
+                                  else if (missingCount > 0 &&
+                                      containerPrice != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        'Buy $missingCount new ${product.containerLabel}${missingCount == 1 ? '' : 's'} · PHP ${containerPrice.toStringAsFixed(2)} each · PHP ${(missingCount * containerPrice).toStringAsFixed(2)}',
+                                      ),
+                                    )
+                                  else if (existingCount != null)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        'You have enough matching containers for these refills.',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                      if (_isDelivery) ...[
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<String>(
+                          initialValue: _deliveryArea,
+                          decoration: const InputDecoration(
+                            labelText: 'Delivery area',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: _deliveryAreas.keys
+                              .map(
+                                (area) => DropdownMenuItem(
+                                  value: area,
+                                  child: Text(area),
+                                ),
+                              )
+                              .toList(growable: false),
+                          onChanged: (value) =>
+                              setState(() => _deliveryArea = value),
+                          validator: (value) => value == null
+                              ? 'Choose an available delivery area.'
+                              : null,
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Davao Region, Mindanao',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _address,
+                          maxLength: 120,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'House number and street',
+                            hintText: 'e.g. 12 Example Street',
+                            helperText: 'Required so the rider can find your exact address.',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              Validators.requiredText(
+                                value,
+                                label: 'your house number and street',
+                              ) ??
+                              Validators.optionalText(
+                                value,
+                                label: 'House number and street',
+                              ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _name,
+                          maxLength: 80,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'Recipient name',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              Validators.requiredText(
+                                value,
+                                label: 'the recipient name',
+                              ) ??
+                              Validators.optionalText(
+                                value,
+                                label: 'Recipient name',
+                                max: 80,
+                              ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _phone,
+                          maxLength: 24,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Recipient phone',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: Validators.philippineMobile,
+                        ),
+                        const SizedBox(height: 12),
+                        if (slots.loading)
+                          const _CheckoutNotice(
+                            icon: Icons.schedule_outlined,
+                            message: 'Checking available delivery schedules...',
+                          )
+                        else if (slots.error != null)
+                          _CheckoutNotice(
+                            icon: Icons.cloud_off_outlined,
+                            message:
+                                'Delivery schedules could not be loaded. ${slots.error}',
+                            actionLabel: 'Retry',
+                            onAction: slots.reload,
+                            isError: true,
+                          )
+                        else if (slots.availableSlots.isEmpty)
+                          const _CheckoutNotice(
+                            icon: Icons.event_busy_outlined,
+                            message: 'No future delivery schedules are available. Choose pickup or try again later.',
+                            isError: true,
+                          )
+                        else
+                          DropdownButtonFormField<String>(
+                            key: const ValueKey('delivery-slot-field'),
+                            initialValue:
+                                slots.availableSlots.any(
+                                  (slot) => slot.id == _deliverySlotId,
+                                )
+                                ? _deliverySlotId
+                                : null,
+                            decoration: const InputDecoration(
+                              labelText: 'Delivery schedule',
+                            ),
+                            items: slots.availableSlots
+                                .map(
+                                  (slot) => DropdownMenuItem(
+                                    value: slot.id,
+                                    child: Text(
+                                      '${slot.dateLabel} at ${slot.timeLabel} '
+                                      '(${slot.availableCount} spots)',
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) =>
+                                setState(() => _deliverySlotId = value),
+                            validator: (value) =>
+                                _isDelivery && (value == null || value.isEmpty)
+                                ? 'Choose an available delivery schedule.'
+                                : null,
+                          ),
+                      ],
+                      const SizedBox(height: 24),
+                      Text(
+                        'Payment method',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .secondaryContainer,
+                            child: const Icon(Icons.payments_outlined),
+                          ),
+                          title: Text(_payment),
+                          subtitle: const Text(
+                            'Pay cash when your order is handed over. The order remains unpaid until receipt is confirmed.',
+                          ),
+                          trailing: Icon(
+                            Icons.check_circle,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Summary',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      ...cart.items.map((item) {
+                        final product = products[item.productId];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${product?.name ?? 'Unavailable product'} x${item.quantity}',
+                                ),
+                              ),
+                              Text(
+                                'PHP ${((product?.price ?? 0) * item.quantity).toStringAsFixed(2)}',
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      const Divider(height: 24),
+                      _row('Subtotal', subtotal),
+                      if (containerSubtotal > 0)
+                        _row('New containers', containerSubtotal),
+                      _row('Delivery fee', deliveryFee),
+                      if (_isDelivery)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            deliveryFee == 0
+                                ? 'Delivery is free for orders of 3 gallons or more.'
+                                : 'Orders under 3 gallons include a PHP ${AppConstants.deliveryFee.toStringAsFixed(2)} delivery fee.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      _row(
+                        'Total',
+                        subtotal + containerSubtotal + deliveryFee,
+                        bold: true,
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed:
+                            orderProvider.submitting ||
+                                catalogBlocked ||
+                                scheduleBlocked ||
+                                containerPricingBlocked
+                            ? null
+                            : _placeOrder,
+                        child: orderProvider.submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Place order'),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Final prices are confirmed from the catalog when you place the order.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _row(String label, double value, {bool bold = false}) {
+    final style = bold ? const TextStyle(fontWeight: FontWeight.bold) : null;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: style),
+        Text('PHP ${value.toStringAsFixed(2)}', style: style),
+      ],
+    );
+  }
+}
+
+class _CheckoutNotice extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool isError;
+
+  const _CheckoutNotice({
+    required this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.isError = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: isError ? colors.errorContainer : colors.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: isError
+                  ? colors.onErrorContainer
+                  : colors.onSecondaryContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+            if (actionLabel != null && onAction != null)
+              TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ),
+      ),
+    );
+  }
+}

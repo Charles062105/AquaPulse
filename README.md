@@ -59,7 +59,7 @@ firebase emulators:start --only auth,firestore --project demo-aquera
 In another terminal, run Flutter with emulator connections enabled:
 
 ```powershell
-flutter run --dart-define=AQUAQUEUE_USE_FIREBASE_EMULATORS=true
+flutter run --dart-define=AQUERA_USE_FIREBASE_EMULATORS=true
 ```
 
 The app connects to ports 9099 (Auth) and 8080 (Firestore). Android emulators

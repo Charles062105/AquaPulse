@@ -1,0 +1,699 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.role == 'admin';
+    }
+
+    function validPhone(phone) {
+      return phone is string
+        && (phone == '' || phone.matches('^09[0-9]{9}$'));
+    }
+
+    function validAddress(address) {
+      return address is map
+        && address.keys().hasOnly([
+          'houseNumberStreet', 'barangay', 'city', 'province',
+          'country', 'zipCode'
+        ])
+        && address.keys().hasAll([
+          'houseNumberStreet', 'barangay', 'city', 'province'
+        ])
+        && address.houseNumberStreet is string
+        && address.houseNumberStreet.size() <= 120
+        && address.barangay is string
+        && address.barangay.size() <= 120
+        && address.city is string
+        && address.city.size() <= 120
+        && address.province is string
+        && address.province.size() <= 120
+        && (!('country' in address)
+          || (address.country is string && address.country.size() <= 80))
+        && (!('zipCode' in address)
+          || (address.zipCode is string && address.zipCode.size() <= 12));
+    }
+
+    function validUserProfile(uid) {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'role',
+          'address', 'landmark', 'deliveryInstructions',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll(['name', 'email', 'phone', 'role'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.email is string
+        && data.email == request.auth.token.email
+        && validPhone(data.phone)
+        && data.role == 'customer'
+        && (!('uid' in data) || data.uid == uid)
+        && (!('address' in data) || validAddress(data.address))
+        && (!('landmark' in data)
+          || (data.landmark is string && data.landmark.size() <= 120))
+        && (!('deliveryInstructions' in data)
+          || (data.deliveryInstructions is string
+            && data.deliveryInstructions.size() <= 240))
+        && data.createdAt == request.time
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function waterVolumeMilliGallons(size) {
+      return size == '5-gallon'
+        ? 5000
+        : size == '1-gallon'
+          ? 1000
+          : size == '500-ml'
+            ? 132
+            : 0;
+    }
+
+    function validProduct(data) {
+      return data.keys().hasOnly([
+          'name', 'type', 'size', 'volumeMilliGallons', 'description',
+          'price', 'containerPrice', 'available', 'archived', 'imageUrl'
+        ])
+        && data.keys().hasAll([
+          'name', 'type', 'size', 'price', 'available'
+        ])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 120
+        && data.type == 'purified'
+        && data.size is string
+        && data.size.size() > 0
+        && data.size.size() <= 40
+        && (data.size in ['5-gallon', '1-gallon', '500-ml']
+          || 'volumeMilliGallons' in data)
+        && (!('volumeMilliGallons' in data)
+          || (data.volumeMilliGallons is int
+            && data.volumeMilliGallons > 0
+            && (!(data.size in ['5-gallon', '1-gallon', '500-ml'])
+              || data.volumeMilliGallons
+                == waterVolumeMilliGallons(data.size))))
+        && (!('description' in data)
+          || (data.description is string && data.description.size() <= 1000))
+        && data.price is number
+        && data.price >= 0
+        && data.available is bool
+        && (!data.available || data.price > 0)
+        && (!('containerPrice' in data)
+          || (data.containerPrice is number && data.containerPrice > 0))
+        && (!('archived' in data) || data.archived is bool)
+        && (!('imageUrl' in data)
+          || (data.imageUrl is string && data.imageUrl.size() <= 2048));
+    }
+
+    function validLegacyMineralArchive() {
+      return resource.data.type == 'mineral'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['available', 'archived'])
+        && (request.resource.data.available == false
+          || request.resource.data.archived == true);
+    }
+
+    function validLegacyUnsupportedSizeArchive() {
+      return resource.data.type == 'purified'
+        && resource.data.size is string
+        && !(resource.data.size in ['5-gallon', '1-gallon', '500-ml'])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['available', 'archived'])
+        && (request.resource.data.available == false
+          || request.resource.data.archived == true);
+    }
+
+    function productPath(productId) {
+      return /databases/$(database)/documents/products/$(productId);
+    }
+
+    function validOrderItem(item) {
+      return item is map
+        && item.keys().hasOnly([
+          'productId', 'name', 'size', 'unitPrice', 'quantity',
+          'containerQuantity', 'containerUnitPrice', 'containerSubtotal',
+          'subtotal'
+        ])
+        && item.keys().hasAll([
+          'productId', 'name', 'size', 'unitPrice', 'quantity',
+          'containerQuantity', 'containerUnitPrice', 'containerSubtotal',
+          'subtotal'
+        ])
+        && item.productId is string
+        && item.productId.size() > 0
+        && item.name is string
+        && item.size is string
+        && item.size.size() > 0
+        && item.size.size() <= 40
+        && item.unitPrice is number
+        && item.unitPrice > 0
+        && item.quantity is int
+        && item.quantity > 0
+        && item.containerQuantity is int
+        && item.containerQuantity >= 0
+        && item.containerQuantity <= item.quantity
+        && item.containerUnitPrice is number
+        && item.containerUnitPrice >= 0
+        && item.containerSubtotal is number
+        && item.containerSubtotal
+          == item.containerQuantity * item.containerUnitPrice
+        && item.subtotal is number
+        && item.subtotal
+          == item.unitPrice * item.quantity + item.containerSubtotal
+        && exists(productPath(item.productId))
+        && get(productPath(item.productId)).data.get(
+          'volumeMilliGallons', waterVolumeMilliGallons(item.size)
+        ) is int
+        && get(productPath(item.productId)).data.get(
+          'volumeMilliGallons', waterVolumeMilliGallons(item.size)
+        ) > 0
+        && get(productPath(item.productId)).data.available == true
+        && get(productPath(item.productId)).data.get('archived', false) == false
+        && get(productPath(item.productId)).data.type == 'purified'
+        && get(productPath(item.productId)).data.name == item.name
+        && get(productPath(item.productId)).data.size == item.size
+        && get(productPath(item.productId)).data.price == item.unitPrice
+        && (item.containerQuantity == 0
+          ? item.containerUnitPrice == 0
+          : get(productPath(item.productId)).data.get('containerPrice', 0)
+            == item.containerUnitPrice
+            && item.containerUnitPrice > 0);
+    }
+
+    function validOrderItems(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 3
+        && validOrderItem(items[0])
+        && (items.size() < 2
+          || (validOrderItem(items[1])
+            && items[0].productId != items[1].productId))
+        && (items.size() < 3
+          || (validOrderItem(items[2])
+            && items[0].productId != items[2].productId
+            && items[1].productId != items[2].productId));
+    }
+
+    function subtotal(items) {
+      return items.size() == 1
+        ? items[0].subtotal
+        : items.size() == 2
+          ? items[0].subtotal + items[1].subtotal
+          : items[0].subtotal + items[1].subtotal + items[2].subtotal;
+    }
+
+    function legacyVolumeMilliGallons(size) {
+      return waterVolumeMilliGallons(size);
+    }
+
+    function itemVolumeMilliGallons(item) {
+      let product = get(productPath(item.productId)).data;
+      return item.quantity
+        * product.get('volumeMilliGallons', legacyVolumeMilliGallons(item.size));
+    }
+
+    function orderVolumeMilliGallons(items) {
+      return items is list && items.size() > 0
+        ? itemVolumeMilliGallons(items[0])
+          + (items.size() > 1 ? itemVolumeMilliGallons(items[1]) : 0)
+          + (items.size() > 2 ? itemVolumeMilliGallons(items[2]) : 0)
+        : 0;
+    }
+
+    function expectedDeliveryFee(items, fulfillment) {
+      return fulfillment == 'Delivery' && orderVolumeMilliGallons(items) < 3000
+        ? 10
+        : 0;
+    }
+
+    function validDeliveryReservation(orderId, data) {
+      let slotPath = /databases/$(database)/documents/deliverySlots/$(data.deliverySlotId);
+      let reservationPath = /databases/$(database)/documents/deliverySlotReservations/$(orderId);
+      return data.fulfillment == 'Delivery'
+        ? data.deliverySlotId is string
+          && data.deliverySlotId.size() > 0
+          && exists(slotPath)
+          && get(slotPath).data.open == true
+          && get(slotPath).data.startsAt is timestamp
+          && get(slotPath).data.startsAt > request.time
+          && getAfter(slotPath).data.bookedCount
+            == get(slotPath).data.bookedCount + 1
+          && getAfter(slotPath).data.bookedCount
+            <= get(slotPath).data.capacity
+          && getAfter(slotPath).data.lastReservationOrderId == orderId
+          && existsAfter(reservationPath)
+          && getAfter(reservationPath).data.orderId == orderId
+          && getAfter(reservationPath).data.slotId == data.deliverySlotId
+          && getAfter(reservationPath).data.userId == data.userId
+          && getAfter(reservationPath).data.active == true
+        : data.deliverySlotId == '';
+    }
+
+    function validOrder(orderId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'userId', 'items', 'fulfillment', 'deliveryAddress',
+          'recipientName', 'recipientPhone', 'deliverySlotId', 'fee',
+          'total', 'paymentMethod', 'orderStatus', 'paymentStatus',
+          'paidAmount', 'createdAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'items', 'fulfillment', 'deliveryAddress',
+          'recipientName', 'recipientPhone', 'deliverySlotId', 'fee',
+          'total', 'paymentMethod', 'orderStatus', 'paymentStatus',
+          'paidAmount', 'createdAt'
+        ])
+        && orderId.matches('^AQ-[0-9]{8}-[A-Za-z0-9_-]{20}$')
+        && data.userId == request.auth.uid
+        && data.fulfillment in ['Pickup', 'Delivery']
+        && data.deliveryAddress is string
+        && data.recipientName is string
+        && data.recipientPhone is string
+        && (data.fulfillment != 'Delivery'
+          || (data.deliveryAddress.size() > 0
+            && data.recipientName.size() > 0
+            && data.recipientPhone.matches('^09[0-9]{9}$')))
+        && validOrderItems(data.items)
+        && data.fee == expectedDeliveryFee(data.items, data.fulfillment)
+        && data.total == subtotal(data.items) + data.fee
+        && data.paymentMethod == (data.fulfillment == 'Delivery'
+          ? 'Cash on Delivery'
+          : 'Cash on Pickup')
+        && data.orderStatus == 'Pending'
+        && data.paymentStatus == 'Unpaid'
+        && data.paidAmount == 0
+        && data.createdAt == request.time
+        && validDeliveryReservation(orderId, data);
+    }
+
+    function slotPath(slotId) {
+      return /databases/$(database)/documents/deliverySlots/$(slotId);
+    }
+
+    function orderPath(orderId) {
+      return /databases/$(database)/documents/orders/$(orderId);
+    }
+
+    function reservationPath(orderId) {
+      return /databases/$(database)/documents/deliverySlotReservations/$(orderId);
+    }
+
+    function validStatusTransition(fromStatus, toStatus, fulfillment) {
+      return (fromStatus == 'Pending'
+          && toStatus in ['Confirmed', 'Cancelled'])
+        || (fromStatus == 'Confirmed'
+          && toStatus in ['Preparing', 'Cancelled'])
+        || (fromStatus == 'Preparing'
+          && (toStatus == 'Cancelled'
+            || (fulfillment == 'Pickup' && toStatus == 'Ready for Pickup')
+            || (fulfillment == 'Delivery' && toStatus == 'On Delivery')))
+        || (fromStatus == 'Ready for Pickup'
+          && toStatus in ['Delivered', 'Cancelled'])
+        || (fromStatus in ['On Delivery', 'Out for Delivery']
+          && toStatus in ['Delivered', 'Cancelled']);
+    }
+
+    function validPreDispatchRelease(orderId) {
+      let reservation = get(reservationPath(orderId)).data;
+      let slot = get(slotPath(reservation.slotId)).data;
+      return exists(reservationPath(orderId))
+        && reservation.active == true
+        && exists(slotPath(reservation.slotId))
+        && getAfter(reservationPath(orderId)).data.active == false
+        && getAfter(slotPath(reservation.slotId)).data.bookedCount
+          == slot.bookedCount - 1
+        && getAfter(slotPath(reservation.slotId)).data.lastReleaseOrderId
+          == orderId
+        && getAfter(slotPath(reservation.slotId)).data.bookedCount >= 0;
+    }
+
+    function validAdminSlotRelease(slotId) {
+      let orderId = request.resource.data.lastReleaseOrderId;
+      let order = getAfter(orderPath(orderId)).data;
+      let reservation = getAfter(reservationPath(orderId)).data;
+      return orderId is string
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['bookedCount', 'lastReleaseOrderId'])
+        && existsAfter(orderPath(orderId))
+        && order.deliverySlotId == slotId
+        && order.orderStatus == 'Cancelled'
+        && order.fulfillment == 'Delivery'
+        && get(orderPath(orderId)).data.orderStatus
+          != 'On Delivery'
+        && get(orderPath(orderId)).data.orderStatus
+          != 'Out for Delivery'
+        && existsAfter(reservationPath(orderId))
+        && get(reservationPath(orderId)).data.active == true
+        && reservation.active == false
+        && reservation.slotId == slotId
+        && request.resource.data.bookedCount == resource.data.bookedCount - 1;
+    }
+
+    function validAdminSlotUpdate(slotId) {
+      return isAdmin()
+        && validSlot(request.resource.data)
+        && ((request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['capacity', 'open'])
+            && request.resource.data.bookedCount == resource.data.bookedCount)
+          || validAdminSlotRelease(slotId));
+    }
+
+    function validStatusUpdate(orderId) {
+      let data = request.resource.data;
+      let historyPath = /databases/$(database)/documents/orders/$(orderId)/statusHistory/$(data.lastStatusHistoryId);
+      let actionPath = /databases/$(database)/documents/adminActions/$(data.lastAdminActionId);
+      let previous = resource.data.orderStatus;
+      let next = data.orderStatus;
+      let needsRelease = resource.data.fulfillment == 'Delivery'
+        && next == 'Cancelled'
+        && previous != 'On Delivery'
+        && previous != 'Out for Delivery';
+      return data.diff(resource.data).affectedKeys().hasOnly([
+          'orderStatus', 'lastStatusHistoryId', 'lastAdminActionId'
+        ])
+        && data.orderStatus is string
+        && validStatusTransition(previous, next, resource.data.fulfillment)
+        && (next != 'Cancelled' || resource.data.paymentStatus == 'Unpaid')
+        && data.lastStatusHistoryId is string
+        && data.lastAdminActionId is string
+        && existsAfter(historyPath)
+        && getAfter(historyPath).data.fromStatus == previous
+        && getAfter(historyPath).data.toStatus == next
+        && getAfter(historyPath).data.changedBy == request.auth.uid
+        && getAfter(historyPath).data.changedAt == request.time
+        && existsAfter(actionPath)
+        && getAfter(actionPath).data.actionType == 'orderStatus'
+        && getAfter(actionPath).data.orderId == orderId
+        && getAfter(actionPath).data.adminUid == request.auth.uid
+        && getAfter(actionPath).data.fromStatus == previous
+        && getAfter(actionPath).data.toStatus == next
+        && getAfter(actionPath).data.createdAt == request.time
+        && (!needsRelease
+          || !exists(reservationPath(orderId))
+          || get(reservationPath(orderId)).data.active != true
+          || validPreDispatchRelease(orderId));
+    }
+
+    function validPaymentUpdate(orderId) {
+      let data = request.resource.data;
+      let actionPath = /databases/$(database)/documents/adminActions/$(data.lastPaymentActionId);
+      let collectedAtHandover =
+        (resource.data.fulfillment == 'Pickup'
+          && resource.data.orderStatus in ['Ready for Pickup', 'Delivered'])
+        || (resource.data.fulfillment == 'Delivery'
+          && resource.data.orderStatus in ['On Delivery', 'Out for Delivery', 'Delivered']);
+      return data.diff(resource.data).affectedKeys().hasOnly([
+          'paymentStatus', 'paidAmount', 'lastPaymentActionId'
+        ])
+        && resource.data.paymentStatus == 'Unpaid'
+        && data.paymentStatus == 'Paid'
+        && resource.data.paidAmount == 0
+        && data.paidAmount == resource.data.total
+        && resource.data.paymentMethod in ['Cash on Pickup', 'Cash on Delivery']
+        && collectedAtHandover
+        && resource.data.orderStatus != 'Cancelled'
+        && data.lastPaymentActionId is string
+        && existsAfter(actionPath)
+        && getAfter(actionPath).data.actionType == 'cashPayment'
+        && getAfter(actionPath).data.orderId == orderId
+        && getAfter(actionPath).data.adminUid == request.auth.uid
+        && getAfter(actionPath).data.amount == data.paidAmount
+        && getAfter(actionPath).data.createdAt == request.time;
+    }
+
+    function validSlot(data) {
+      return data.keys().hasOnly([
+          'date', 'time', 'startsAt', 'capacity', 'bookedCount',
+          'open', 'lastReservationOrderId', 'lastReleaseOrderId'
+        ])
+        && data.keys().hasAll([
+          'date', 'time', 'startsAt', 'capacity', 'bookedCount', 'open'
+        ])
+        && data.date is string
+        && data.time is string
+        && data.startsAt is timestamp
+        && data.capacity is int
+        && data.capacity > 0
+        && data.bookedCount is int
+        && data.bookedCount >= 0
+        && data.bookedCount <= data.capacity
+        && data.open is bool
+        && (!data.open || data.startsAt > request.time);
+    }
+
+    function validCustomerSlotIncrement(slotId) {
+      let orderId = request.resource.data.lastReservationOrderId;
+      let linkedOrder = getAfter(orderPath(orderId)).data;
+      let linkedReservation = getAfter(reservationPath(orderId)).data;
+      return signedIn()
+        && resource.data.open == true
+        && resource.data.startsAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['bookedCount', 'lastReservationOrderId'])
+        && request.resource.data.bookedCount == resource.data.bookedCount + 1
+        && request.resource.data.bookedCount <= resource.data.capacity
+        && orderId is string
+        && !exists(orderPath(orderId))
+        && existsAfter(orderPath(orderId))
+        && !exists(reservationPath(orderId))
+        && existsAfter(reservationPath(orderId))
+        && linkedOrder.userId == request.auth.uid
+        && linkedOrder.fulfillment == 'Delivery'
+        && linkedOrder.deliverySlotId == slotId
+        && linkedReservation.active == true
+        && linkedReservation.slotId == slotId
+        && linkedReservation.userId == request.auth.uid;
+    }
+
+    function validReservationCreate(orderId) {
+      let data = request.resource.data;
+      let order = getAfter(orderPath(orderId)).data;
+      return data.keys().hasOnly([
+          'orderId', 'slotId', 'userId', 'active', 'createdAt'
+        ])
+        && data.keys().hasAll([
+          'orderId', 'slotId', 'userId', 'active', 'createdAt'
+        ])
+        && data.orderId == orderId
+        && data.slotId is string
+        && data.userId == request.auth.uid
+        && data.active == true
+        && data.createdAt == request.time
+        && existsAfter(orderPath(orderId))
+        && order.userId == request.auth.uid
+        && order.fulfillment == 'Delivery'
+        && order.deliverySlotId == data.slotId;
+    }
+
+    function validReservationRelease(orderId) {
+      let order = getAfter(orderPath(orderId)).data;
+      let slotId = resource.data.slotId;
+      let slot = get(slotPath(slotId)).data;
+      return isAdmin()
+        && resource.data.active == true
+        && request.resource.data.active == false
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['active', 'releasedAt', 'releasedBy', 'lastHistoryId'])
+        && request.resource.data.releasedBy == request.auth.uid
+        && request.resource.data.releasedAt == request.time
+        && request.resource.data.lastHistoryId is string
+        && existsAfter(orderPath(orderId))
+        && order.orderStatus == 'Cancelled'
+        && get(orderPath(orderId)).data.orderStatus != 'On Delivery'
+        && get(orderPath(orderId)).data.orderStatus != 'Out for Delivery'
+        && getAfter(slotPath(slotId)).data.bookedCount == slot.bookedCount - 1
+        && getAfter(slotPath(slotId)).data.lastReleaseOrderId == orderId
+        && existsAfter(
+          /databases/$(database)/documents/deliverySlotReservations/$(orderId)/history/$(request.resource.data.lastHistoryId)
+        )
+        && getAfter(
+          /databases/$(database)/documents/deliverySlotReservations/$(orderId)/history/$(request.resource.data.lastHistoryId)
+        ).data.changedBy == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/deliverySlotReservations/$(orderId)/history/$(request.resource.data.lastHistoryId)
+        ).data.changedAt == request.time;
+    }
+
+    function validReservationHistoryCreate(orderId, historyId) {
+      let reservation = get(reservationPath(orderId)).data;
+      let updatedReservation = getAfter(reservationPath(orderId)).data;
+      let slot = get(slotPath(reservation.slotId)).data;
+      let updatedSlot = getAfter(slotPath(reservation.slotId)).data;
+      return isAdmin()
+        && request.resource.data.keys().hasOnly([
+         'action', 'changedBy', 'changedAt'
+        ])
+        && request.resource.data.action == 'released'
+        && request.resource.data.changedBy == request.auth.uid
+        && request.resource.data.changedAt == request.time
+        && exists(reservationPath(orderId))
+        && existsAfter(reservationPath(orderId))
+        && reservation.active == true
+        && updatedReservation.active == false
+        && updatedReservation.lastHistoryId == historyId
+        && updatedReservation.releasedBy == request.auth.uid
+        && updatedReservation.releasedAt == request.time
+        && existsAfter(orderPath(orderId))
+        && getAfter(orderPath(orderId)).data.orderStatus == 'Cancelled'
+        && get(orderPath(orderId)).data.orderStatus != 'On Delivery'
+        && get(orderPath(orderId)).data.orderStatus != 'Out for Delivery'
+        && exists(slotPath(reservation.slotId))
+        && updatedSlot.bookedCount == slot.bookedCount - 1
+        && updatedSlot.lastReleaseOrderId == orderId;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && validUserProfile(uid);
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'name', 'phone', 'address', 'landmark',
+            'deliveryInstructions', 'updatedAt'
+          ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && validPhone(request.resource.data.phone)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.keys().hasOnly([
+            'uid', 'name', 'email', 'phone', 'role',
+            'address', 'landmark', 'deliveryInstructions',
+            'createdAt', 'updatedAt'
+          ])
+        && (!('uid' in resource.data)
+          || request.resource.data.uid == resource.data.uid)
+        && (!('createdAt' in resource.data)
+          || request.resource.data.createdAt == resource.data.createdAt)
+        && (!('address' in request.resource.data)
+          || validAddress(request.resource.data.address))
+        && (!('landmark' in request.resource.data)
+          || (request.resource.data.landmark is string
+            && request.resource.data.landmark.size() <= 120))
+        && (!('deliveryInstructions' in request.resource.data)
+          || (request.resource.data.deliveryInstructions is string
+            && request.resource.data.deliveryInstructions.size() <= 240))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /products/{productId} {
+      allow read: if signedIn();
+      allow create: if isAdmin() && validProduct(request.resource.data);
+      allow update: if isAdmin()
+        && (validProduct(request.resource.data)
+          || validLegacyMineralArchive()
+          || validLegacyUnsupportedSizeArchive());
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if signedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && validOrder(orderId);
+      allow update: if isAdmin()
+        && (validStatusUpdate(orderId) || validPaymentUpdate(orderId));
+      allow delete: if false;
+
+      match /statusHistory/{historyId} {
+        allow read: if signedIn()
+          && (get(orderPath(orderId)).data.userId == request.auth.uid || isAdmin());
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly([
+            'fromStatus', 'toStatus', 'changedBy', 'changedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'fromStatus', 'toStatus', 'changedBy', 'changedAt'
+          ])
+          && getAfter(orderPath(orderId)).data.lastStatusHistoryId == historyId
+          && get(orderPath(orderId)).data.orderStatus
+            == request.resource.data.fromStatus
+          && getAfter(orderPath(orderId)).data.orderStatus
+            == request.resource.data.toStatus
+          && request.resource.data.changedBy == request.auth.uid
+          && request.resource.data.changedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /adminActions/{actionId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && ((request.resource.data.actionType == 'orderStatus'
+            && request.resource.data.keys().hasOnly([
+              'actionType', 'orderId', 'adminUid',
+              'fromStatus', 'toStatus', 'createdAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'actionType', 'orderId', 'adminUid',
+              'fromStatus', 'toStatus', 'createdAt'
+            ])
+            && getAfter(orderPath(request.resource.data.orderId))
+              .data.lastAdminActionId == actionId
+            && get(orderPath(request.resource.data.orderId))
+              .data.orderStatus == request.resource.data.fromStatus
+            && getAfter(orderPath(request.resource.data.orderId))
+              .data.orderStatus == request.resource.data.toStatus)
+          || (request.resource.data.actionType == 'cashPayment'
+            && request.resource.data.keys().hasOnly([
+              'actionType', 'orderId', 'adminUid', 'amount', 'createdAt'
+            ])
+            && getAfter(orderPath(request.resource.data.orderId))
+              .data.lastPaymentActionId == actionId
+            && getAfter(orderPath(request.resource.data.orderId))
+              .data.paymentStatus == 'Paid'
+            && getAfter(orderPath(request.resource.data.orderId))
+              .data.paidAmount == request.resource.data.amount));
+      allow update, delete: if false;
+    }
+
+    match /deliverySlots/{slotId} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        && validSlot(request.resource.data)
+        && request.resource.data.bookedCount == 0
+        && request.resource.data.startsAt > request.time;
+      allow update: if validAdminSlotUpdate(slotId)
+        || validCustomerSlotIncrement(slotId);
+      allow delete: if false;
+    }
+
+    match /deliverySlotReservations/{orderId} {
+      allow get: if signedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && validReservationCreate(orderId);
+      allow update: if validReservationRelease(orderId);
+      allow delete: if false;
+
+      match /history/{historyId} {
+        allow read: if isAdmin()
+          || (signedIn()
+            && get(reservationPath(orderId)).data.userId == request.auth.uid);
+        allow create: if validReservationHistoryCreate(orderId, historyId);
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

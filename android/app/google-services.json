@@ -1,0 +1,98 @@
+{
+  "project_info": {
+    "project_number": "364255324993",
+    "project_id": "aquera-d4fa5",
+    "storage_bucket": "aquera-d4fa5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:364255324993:android:004e1fe849667055904fc0",
+        "android_client_info": {
+          "package_name": "com.aquera"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "364255324993-l7dq61hsqfr21is5q101dk2485aabuca.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aquera",
+            "certificate_hash": "cfd67a0018e8be06937cf0879b5a295e76e06422"
+          }
+        },
+        {
+          "client_id": "364255324993-jph1oqldnfdqu6tm1r400anitc545l1d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMR668pLKeq1raXU36ABR5rF5KTw1WhKQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "364255324993-jph1oqldnfdqu6tm1r400anitc545l1d.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "364255324993-62nb7m1kb4tbv52ia77f196trmmt9l0b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.aquera"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:364255324993:android:8bf4c380085c81d7904fc0",
+        "android_client_info": {
+          "package_name": "com.example.aquera"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "364255324993-46d25759nkdqadf1abl6b86drcni44dh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.aquera",
+            "certificate_hash": "cfd67a0018e8be06937cf0879b5a295e76e06422"
+          }
+        },
+        {
+          "client_id": "364255324993-jph1oqldnfdqu6tm1r400anitc545l1d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMR668pLKeq1raXU36ABR5rF5KTw1WhKQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "364255324993-jph1oqldnfdqu6tm1r400anitc545l1d.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "364255324993-62nb7m1kb4tbv52ia77f196trmmt9l0b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.aquera"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
