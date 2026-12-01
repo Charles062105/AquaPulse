@@ -26,6 +26,20 @@ void main() {
 
   test('uses the customer-facing delivery label', () {
     expect(order(status: 'Out for Delivery').displayStatus, 'On Delivery');
+    expect(OrderStatus.normalizeLabel('Out for Delivery'), 'On Delivery');
+  });
+
+  test('normalizes legacy status history labels', () {
+    const history = OrderStatusHistory(
+      id: 'history-1',
+      fromStatus: 'Preparing',
+      toStatus: 'Out for Delivery',
+      changedBy: 'admin-1',
+      changedAt: null,
+    );
+
+    expect(history.normalizedFromStatus, 'Preparing');
+    expect(history.normalizedToStatus, 'On Delivery');
   });
 
   test('preserves size and purchased-container snapshots', () {
@@ -45,6 +59,33 @@ void main() {
     expect(restored.containerQuantity, 1);
     expect(restored.containerSubtotal, 150);
     expect(restored.subtotal, 200);
+  });
+
+  test('serializes required unpaid payment fields for Firestore rules', () {
+    final data = order().toMap();
+
+    expect(data['paymentStatus'], 'Unpaid');
+    expect(data['paidAmount'], 0);
+  });
+
+  test('rejects malformed quantities and non-finite order item amounts', () {
+    const item = OrderItem(
+      productId: 'water-1',
+      name: 'Purified water',
+      size: '5-gallon',
+      unitPrice: 25,
+      quantity: 1,
+    );
+    final data = item.toMap();
+
+    expect(
+      () => OrderItem.fromMap({...data, 'quantity': 0}),
+      throwsFormatException,
+    );
+    expect(
+      () => OrderItem.fromMap({...data, 'unitPrice': double.nan}),
+      throwsFormatException,
+    );
   });
 
   test('accepts only valid lifecycle transitions for the fulfillment type', () {

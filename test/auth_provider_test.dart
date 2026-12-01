@@ -76,6 +76,24 @@ void main() {
     },
   );
 
+  test('profile write failure rolls back a newly created account', () async {
+    final auth = _RegistrationAuth();
+    final provider = AuthProvider(auth: auth, users: _ProfileFailureUsers());
+    addTearDown(provider.dispose);
+
+    final ok = await provider.register(
+      name: 'Maria Clara',
+      email: 'maria@example.com',
+      password: 'aquera123',
+      contactNumber: '09171234567',
+    );
+
+    expect(ok, isFalse);
+    expect(auth.deleteCalls, 1);
+    expect(auth.currentUser, isNull);
+    expect(provider.error, contains('could not save'));
+  });
+
   test('Google sign-in creates a customer profile for a new account', () async {
     final users = _FakeUsersGateway();
     final provider = AuthProvider(
@@ -185,6 +203,52 @@ class _ThrowingAuth implements AuthGateway {
   Future<User?> signInWithGoogle() async => throw exception;
 }
 
+class _RegistrationAuth implements AuthGateway {
+  late final _FakeFirebaseUser _user;
+  int deleteCalls = 0;
+
+  _RegistrationAuth() {
+    _user = _FakeFirebaseUser(
+      uid: 'new-customer',
+      email: 'maria@example.com',
+      displayName: 'Maria Clara',
+      onDelete: () {
+        deleteCalls += 1;
+        _currentUser = null;
+      },
+    );
+  }
+
+  User? _currentUser;
+
+  @override
+  User? get currentUser => _currentUser;
+
+  @override
+  Stream<User?> get authStateChanges => const Stream<User?>.empty();
+
+  @override
+  Future<User> register(String email, String password) async {
+    _currentUser = _user;
+    return _user;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    _currentUser = null;
+  }
+
+  @override
+  Future<User> signIn(String email, String password) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<User?> signInWithGoogle() async => null;
+}
+
 class _GoogleAuthGateway implements AuthGateway {
   _GoogleAuthGateway(this.googleUser);
 
@@ -220,6 +284,7 @@ class _FakeFirebaseUser implements User {
     required this.uid,
     required this.email,
     required this.displayName,
+    this.onDelete,
   });
 
   @override
@@ -231,8 +296,40 @@ class _FakeFirebaseUser implements User {
   @override
   final String? displayName;
 
+  final void Function()? onDelete;
+
+  @override
+  Future<void> delete() async {
+    onDelete?.call();
+  }
+
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ProfileFailureUsers implements UsersGateway {
+  @override
+  Future<AppUser?> getProfile(String uid) async => null;
+
+  @override
+  Future<void> createCustomerProfile({
+    required String uid,
+    required String name,
+    required String email,
+    String phone = '',
+    CustomerAddress address = const CustomerAddress(),
+    String landmark = '',
+    String deliveryInstructions = '',
+  }) async {
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+      message: 'Profile creation denied.',
+    );
+  }
+
+  @override
+  Future<void> updateProfile(AppUser user) async {}
 }
 
 class _FakeUsersGateway implements UsersGateway {

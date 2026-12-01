@@ -8,7 +8,7 @@ Future<void> confirmAndSignOut(BuildContext context) async {
   final confirmed = await showConfirmationDialog(
     context,
     title: 'Sign out?',
-    message: 'You will need to sign in again to access your Aquera account.',
+    message: 'You will need to sign in again to access your AQUÉRA account.',
     confirmLabel: 'Sign out',
     destructive: true,
   );

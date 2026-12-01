@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1740" height="740" viewBox="0 0 1740 740" role="img" aria-labelledby="title description">
+  <title id="title">AQUÉRA proposed nine-week Gantt chart</title>
+  <desc id="description">A nine-week project schedule from November 30, 2026 through January 29, 2027, showing planned activities, weeks, proposed responsibilities, descriptions, and dependencies. The schedule is provisional and forward-looking.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #202a30; }
+      .title { font-size: 25px; font-weight: 700; }
+      .subtitle { font-size: 13px; fill: #52616a; }
+      .header { font-size: 12px; font-weight: 700; }
+      .week { font-size: 11px; font-weight: 700; }
+      .body { font-size: 11px; }
+      .grid { stroke: #59646a; stroke-width: 1; }
+      .bar { fill: #ffe84a; }
+    </style>
+  </defs>
+  <rect width="1740" height="740" fill="#ffffff"/>
+  <text class="title" x="30" y="42">X. Gantt Chart — Proposed 9-Week Release Plan</text>
+  <text class="subtitle" x="30" y="68">Planning baseline: November 30, 2026–January 29, 2027 • Dates and role assignments are provisional; weeks exclude weekends.</text>
+
+  <rect x="30" y="100" width="1692" height="68" fill="#f3f5f6"/>
+  <rect x="30" y="168" width="1692" height="460" fill="#ffffff"/>
+
+  <text class="header" x="42" y="139">Activities</text>
+  <text class="header" x="566" y="119" text-anchor="middle">Week</text>
+  <text class="header" x="892" y="139" text-anchor="middle">Responsibility (proposed)</text>
+  <text class="header" x="1179" y="139" text-anchor="middle">Description</text>
+  <text class="header" x="1539" y="139" text-anchor="middle">Dependency</text>
+
+  <text class="week" x="374" y="137" text-anchor="middle">1</text>
+  <text class="subtitle" x="374" y="155" text-anchor="middle">Nov 30</text>
+  <text class="week" x="422" y="137" text-anchor="middle">2</text>
+  <text class="subtitle" x="422" y="155" text-anchor="middle">Dec 07</text>
+  <text class="week" x="470" y="137" text-anchor="middle">3</text>
+  <text class="subtitle" x="470" y="155" text-anchor="middle">Dec 14</text>
+  <text class="week" x="518" y="137" text-anchor="middle">4</text>
+  <text class="subtitle" x="518" y="155" text-anchor="middle">Dec 21</text>
+  <text class="week" x="566" y="137" text-anchor="middle">5</text>
+  <text class="subtitle" x="566" y="155" text-anchor="middle">Dec 28</text>
+  <text class="week" x="614" y="137" text-anchor="middle">6</text>
+  <text class="subtitle" x="614" y="155" text-anchor="middle">Jan 04</text>
+  <text class="week" x="662" y="137" text-anchor="middle">7</text>
+  <text class="subtitle" x="662" y="155" text-anchor="middle">Jan 11</text>
+  <text class="week" x="710" y="137" text-anchor="middle">8</text>
+  <text class="subtitle" x="710" y="155" text-anchor="middle">Jan 18</text>
+  <text class="week" x="758" y="137" text-anchor="middle">9</text>
+  <text class="subtitle" x="758" y="155" text-anchor="middle">Jan 25</text>
+
+  <g class="bar">
+    <rect x="351" y="169" width="46" height="44"/>
+    <rect x="399" y="215" width="46" height="44"/>
+    <rect x="447" y="261" width="94" height="44"/>
+    <rect x="447" y="307" width="94" height="44"/>
+    <rect x="447" y="353" width="94" height="44"/>
+    <rect x="543" y="399" width="94" height="44"/>
+    <rect x="591" y="445" width="94" height="44"/>
+    <rect x="591" y="491" width="94" height="44"/>
+    <rect x="687" y="537" width="46" height="44"/>
+    <rect x="735" y="583" width="46" height="44"/>
+  </g>
+
+  <g class="grid" fill="none">
+    <path d="M30 100H1722 M30 128H1722 M30 168H1722 M30 214H1722 M30 260H1722 M30 306H1722 M30 352H1722 M30 398H1722 M30 444H1722 M30 490H1722 M30 536H1722 M30 582H1722 M30 628H1722"/>
+    <path d="M30 100V628 M350 100V628 M398 128V628 M446 128V628 M494 128V628 M542 128V628 M590 128V628 M638 128V628 M686 128V628 M734 128V628 M782 100V628 M1002 100V628 M1357 100V628 M1722 100V628"/>
+  </g>
+
+  <g class="body">
+    <text x="42" y="196">Confirm acceptance criteria and owners</text>
+    <text x="802" y="190">
+      <tspan x="802" dy="0">Project owner &amp; lead</tspan>
+      <tspan x="802" dy="14">(5 workdays)</tspan>
+    </text>
+    <text x="1014" y="196">Confirm scope, acceptance criteria, and owners</text>
+    <text x="1369" y="196">None</text>
+
+    <text x="42" y="242">Approve test matrix and release scope</text>
+    <text x="802" y="236">
+      <tspan x="802" dy="0">Project lead &amp; QA</tspan>
+      <tspan x="802" dy="14">(5 workdays)</tspan>
+    </text>
+    <text x="1014" y="242">Agree required tests and release scope</text>
+    <text x="1369" y="236">
+      <tspan x="1369" dy="0">Acceptance criteria and</tspan>
+      <tspan x="1369" dy="14">owners confirmed</tspan>
+    </text>
+
+    <text x="42" y="288">Close agreed in-scope gaps</text>
+    <text x="802" y="282">
+      <tspan x="802" dy="0">Flutter/backend developer</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="288">Implement only release-approved gaps</text>
+    <text x="1369" y="288">Approved release scope</text>
+
+    <text x="42" y="334">Complete customer and administrator tests</text>
+    <text x="802" y="328">
+      <tspan x="802" dy="0">QA &amp; developers</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="334">Run workflows and resolve verified regressions</text>
+    <text x="1369" y="328">
+      <tspan x="1369" dy="0">Approved test matrix;</tspan>
+      <tspan x="1369" dy="14">testable build</tspan>
+    </text>
+
+    <text x="42" y="380">Verify Firestore rules in isolated staging</text>
+    <text x="802" y="374">
+      <tspan x="802" dy="0">Backend developer &amp; QA</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="380">Test authorization on approved staging project</text>
+    <text x="1369" y="380">Isolated staging configuration</text>
+
+    <text x="42" y="426">Physical-device auth and image-picker QA</text>
+    <text x="802" y="420">
+      <tspan x="802" dy="0">QA &amp; project owner</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="426">Validate sign-in and image selection/upload</text>
+    <text x="1369" y="420">
+      <tspan x="1369" dy="0">Test build, accounts,</tspan>
+      <tspan x="1369" dy="14">and device access</tspan>
+    </text>
+
+    <text x="42" y="472">Configure app ID and release signing</text>
+    <text x="802" y="466">
+      <tspan x="802" dy="0">Owner &amp; release engineer</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="472">Approve application ID and configure signing</text>
+    <text x="1369" y="466">
+      <tspan x="1369" dy="0">Owner approval and</tspan>
+      <tspan x="1369" dy="14">signing materials</tspan>
+    </text>
+
+    <text x="42" y="518">Verify Firebase/OAuth and production checklist</text>
+    <text x="802" y="512">
+      <tspan x="802" dy="0">Project owner &amp; developer</tspan>
+      <tspan x="802" dy="14">(10 workdays)</tspan>
+    </text>
+    <text x="1014" y="518">Check approved Firebase/OAuth settings</text>
+    <text x="1369" y="512">
+      <tspan x="1369" dy="0">Approved project settings</tspan>
+      <tspan x="1369" dy="14">and credentials</tspan>
+    </text>
+
+    <text x="42" y="564">Customer/admin UAT and defect retest</text>
+    <text x="802" y="558">
+      <tspan x="802" dy="0">Customer/admin reps &amp; QA</tspan>
+      <tspan x="802" dy="14">(5 workdays)</tspan>
+    </text>
+    <text x="1014" y="564">Complete acceptance scenarios and retest defects</text>
+    <text x="1369" y="558">
+      <tspan x="1369" dy="0">Candidate build and</tspan>
+      <tspan x="1369" dy="14">test environment</tspan>
+    </text>
+
+    <text x="42" y="610">Owner review and release decision</text>
+    <text x="802" y="604">
+      <tspan x="802" dy="0">Project owner</tspan>
+      <tspan x="802" dy="14">(5 workdays)</tspan>
+    </text>
+    <text x="1014" y="610">Review evidence and decide release readiness</text>
+    <text x="1369" y="604">
+      <tspan x="1369" dy="0">UAT and defect retest</tspan>
+      <tspan x="1369" dy="14">completed</tspan>
+    </text>
+  </g>
+
+  <text class="subtitle" x="30" y="666">Bars show planned activity weeks. Responsibilities are proposed and must be confirmed by the project owner.</text>
+  <text class="subtitle" x="30" y="689">This is a forward-looking plan, not a record of completed work or authorization to deploy.</text>
+</svg>

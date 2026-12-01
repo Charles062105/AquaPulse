@@ -28,6 +28,7 @@ class OrderProvider extends ChangeNotifier {
     String recipientPhone = '',
     String deliverySlotId = '',
   }) async {
+    if (_submitting) return null;
     _submitting = true;
     _error = null;
     notifyListeners();
@@ -47,7 +48,7 @@ class OrderProvider extends ChangeNotifier {
       _error = error.message;
       return null;
     } on FirebaseException catch (error) {
-      _error = error.message ?? 'Could not place the order. Try again.';
+      _error = _readableError(error);
       return null;
     } on FormatException catch (error) {
       _error = error.message;
@@ -55,6 +56,19 @@ class OrderProvider extends ChangeNotifier {
     } finally {
       _submitting = false;
       notifyListeners();
+    }
+  }
+
+  String _readableError(FirebaseException error) {
+    switch (error.code) {
+      case 'permission-denied':
+        return 'Firestore authorization failed: ${error.message?.trim().isNotEmpty == true ? error.message!.trim() : 'Missing or insufficient permissions.'}';
+      case 'unavailable':
+        return 'The store is temporarily unavailable. Check your connection and try again.';
+      case 'failed-precondition':
+        return 'The delivery slot or product availability changed. Please review your order and try again.';
+      default:
+        return error.message ?? 'Could not place the order. Try again.';
     }
   }
 

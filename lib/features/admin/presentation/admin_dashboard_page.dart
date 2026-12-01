@@ -20,7 +20,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Aquera Admin'),
+        title: const Text('AQUÉRA Admin'),
         actions: [
           IconButton(
             tooltip: 'Sign out',
@@ -287,7 +287,7 @@ class _AdminWelcomeCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Here is what is happening with Aquera today.',
+                  'Here is what is happening with AQUÉRA today.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colors.onPrimary.withValues(alpha: 0.9),
                   ),

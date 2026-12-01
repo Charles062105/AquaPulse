@@ -30,4 +30,16 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('rejects non-finite payment amounts', () {
+    expect(
+      () => CashPaymentAudit.fromMap({
+        'actionType': 'cashPayment',
+        'orderId': 'order-1',
+        'adminUid': 'admin-1',
+        'amount': double.infinity,
+      }),
+      throwsFormatException,
+    );
+  });
 }

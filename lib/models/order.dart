@@ -17,12 +17,16 @@ enum OrderStatus {
   final String label;
 
   static OrderStatus? fromLabel(String label) {
-    if (label == 'Out for Delivery') return onDelivery;
+    final normalized = label.trim();
+    if (normalized == 'Out for Delivery') return onDelivery;
     for (final status in values) {
-      if (status.label == label) return status;
+      if (status.label == normalized) return status;
     }
     return null;
   }
+
+  static String normalizeLabel(String label) =>
+      fromLabel(label)?.label ?? label.trim();
 }
 
 class OrderItem {
@@ -67,10 +71,24 @@ class OrderItem {
         name is! String ||
         (size != null && size is! String) ||
         unitPrice is! num ||
+        !unitPrice.isFinite ||
+        unitPrice <= 0 ||
         quantity is! int ||
+        quantity <= 0 ||
         (containerQuantity != null && containerQuantity is! int) ||
+        (containerQuantity != null &&
+            (containerQuantity < 0 || containerQuantity > quantity)) ||
         (containerUnitPrice != null && containerUnitPrice is! num) ||
+        (containerUnitPrice != null &&
+            (!containerUnitPrice.isFinite || containerUnitPrice < 0)) ||
         (subtotal != null && subtotal is! num)) {
+      throw const FormatException('Order item data is malformed.');
+    }
+    if (subtotal is num && (!subtotal.isFinite || subtotal < 0)) {
+      throw const FormatException('Order item data is malformed.');
+    }
+    if ((containerQuantity ?? 0) > 0 &&
+        (containerUnitPrice == null || containerUnitPrice <= 0)) {
       throw const FormatException('Order item data is malformed.');
     }
     return OrderItem(
@@ -139,6 +157,10 @@ class OrderStatusHistory {
     'changedBy': changedBy,
     'changedAt': FieldValue.serverTimestamp(),
   };
+
+  String get normalizedFromStatus => OrderStatus.normalizeLabel(fromStatus);
+
+  String get normalizedToStatus => OrderStatus.normalizeLabel(toStatus);
 }
 
 class Order {
@@ -248,7 +270,6 @@ class Order {
   String get displayStatus => status?.label ?? orderStatus;
 
   bool get isFinal =>
-
       status == OrderStatus.delivered || status == OrderStatus.cancelled;
 
   /// Cash can be collected only at the handover point for the fulfillment type.
@@ -332,7 +353,9 @@ String _optionalString(
 
 double _requiredNumber(Map<String, dynamic> data, String key) {
   final value = data[key];
-  if (value is! num) throw FormatException('Order field "$key" is invalid.');
+  if (value is! num || !value.isFinite || value < 0) {
+    throw FormatException('Order field "$key" is invalid.');
+  }
   return value.toDouble();
 }
 
@@ -343,6 +366,8 @@ double _optionalNumber(
 }) {
   final value = data[key];
   if (value == null) return defaultValue;
-  if (value is! num) throw FormatException('Order field "$key" is invalid.');
+  if (value is! num || !value.isFinite || value < 0) {
+    throw FormatException('Order field "$key" is invalid.');
+  }
   return value.toDouble();
 }

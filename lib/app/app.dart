@@ -12,7 +12,7 @@ class MyApp extends StatelessWidget {
     const secondary = Color(0xFF36BFD2);
     const pageBackground = Color(0xFFF3FAFD);
     return MaterialApp(
-      title: 'Aquera',
+      title: 'AQUÉRA',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

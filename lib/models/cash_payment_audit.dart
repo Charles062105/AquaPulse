@@ -18,6 +18,8 @@ class CashPaymentAudit {
     final rawCreatedAt = data['createdAt'];
     if (data['actionType'] != 'cashPayment' ||
         rawAmount is! num ||
+        !rawAmount.isFinite ||
+        rawAmount <= 0 ||
         (rawCreatedAt != null && rawCreatedAt is! Timestamp)) {
       throw const FormatException('Cash payment audit data is malformed.');
     }

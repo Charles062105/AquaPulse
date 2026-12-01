@@ -77,11 +77,14 @@ production deployment are not verified. Android release signing is still
 unconfigured but no longer falls back to the debug key: release builds require
 a valid local `android/key.properties` and keystore. See
 `android/key.properties.example`; never commit the real properties or key.
-The Android application ID is `com.aquera` and matches the Firebase Android
-app configuration. Debug SHA fingerprints are registered and the refreshed
-config contains an Android OAuth client. The project owner reports that Google
-is enabled under Firebase Authentication, but sign-in still needs device
-verification. Firestore rules and indexes were deployed to staging project
+The Android application ID is `com.example.aquera` and matches its Firebase
+Android client configuration; the Android namespace and `MainActivity` package
+remain `com.aquera`. The matching Firebase client has an Android OAuth client
+entry with one `certificate_hash`, which matches the local debug SHA-1.
+`google-services.json` does not verify whether the debug SHA-256 is registered;
+confirm that separately in Firebase Console. The project owner reports that
+Google is enabled under Firebase Authentication, but sign-in still needs
+device verification. Firestore rules and indexes were deployed to staging project
 `aquera-d4fa5`; production has not been changed. Release signing fingerprints
 and a valid local release keystore are still required. The app is not ready for
 production distribution. Do not deploy the Firestore rules to production based
@@ -96,6 +99,7 @@ firebase emulators:exec --config .\firebase.json --only firestore --project demo
 ```
 
 See [project overview](docs/project-overview.md),
+[screen guide](docs/screen-guide.md),
 [architecture](docs/system-architecture.md), and
 [database design](docs/database-design.md),
 [system design and customer test plan](docs/system-design-test-plan.md),

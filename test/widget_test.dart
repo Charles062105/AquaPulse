@@ -202,7 +202,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Aquera Admin'), findsOneWidget);
+    expect(find.text('AQUÉRA Admin'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Transaction records'), 300);
     await tester.tap(find.text('Transaction records'));
     await tester.pumpAndSettle();

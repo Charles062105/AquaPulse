@@ -20,6 +20,7 @@ class ProductProvider extends ChangeNotifier {
   String? _loadError;
   bool _loading = true;
   bool _saving = false;
+  String? _boundUserId;
 
   ProductProvider({ProductService? service})
     : _service = service ?? ProductService() {
@@ -54,6 +55,12 @@ class ProductProvider extends ChangeNotifier {
     _loadError = null;
     notifyListeners();
     _listen();
+  }
+
+  void bindToUser(String? userId) {
+    if (_boundUserId == userId) return;
+    _boundUserId = userId;
+    reload();
   }
 
   bool get loading => _loading;

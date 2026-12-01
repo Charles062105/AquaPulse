@@ -337,13 +337,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget _pair(Widget first, Widget second) => LayoutBuilder(
     builder: (context, constraints) {
       if (constraints.maxWidth < 440) {
-        return Column(
-          children: [
-            first,
-            const SizedBox(height: 12),
-            second,
-          ],
-        );
+        return Column(children: [first, const SizedBox(height: 12), second]);
       }
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,8 +539,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           _section(
                             icon: Icons.location_on_outlined,
                             title: 'Address Information (Optional)',
-                            subtitle:
-                                'Add your address now or provide it at delivery checkout.',
+                            subtitle: 'Add your address now or provide it at delivery checkout.',
                             children: [
                               _textField(
                                 key: const Key('register-house'),
@@ -661,8 +654,8 @@ class _RegisterPageState extends State<RegisterPage> {
                                         ? 'Show password'
                                         : 'Hide password',
                                     onPressed: () => setState(
-                                      () => _obscurePassword =
-                                          !_obscurePassword,
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
                                     ),
                                     icon: Icon(
                                       _obscurePassword

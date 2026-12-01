@@ -5,6 +5,7 @@ import '../../../models/cart_item.dart';
 
 class CartProvider extends ChangeNotifier {
   final Map<String, int> _quantities = {};
+  String? _userId;
 
   List<CartItem> get items => _quantities.entries
       .map((entry) => CartItem(productId: entry.key, quantity: entry.value))
@@ -13,6 +14,12 @@ class CartProvider extends ChangeNotifier {
   Map<String, int> get quantities => Map.unmodifiable(_quantities);
 
   int get distinctProductCount => _quantities.length;
+
+  void bindToUser(String? userId) {
+    if (_userId == userId) return;
+    _userId = userId;
+    clear();
+  }
 
   bool add(String productId) {
     if (productId.isEmpty) return false;

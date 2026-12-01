@@ -46,8 +46,28 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
         stream: _orderStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('Unable to load this order. Please try again.'),
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Unable to load this order. Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          setState(() => _orderStream = _openStream()),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             );
           }
           // hasData is false for a null value, so check the connection state.
@@ -125,7 +145,17 @@ class _OrderManagementBodyState extends State<_OrderManagementBody> {
           future: _profileFuture,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Text('Unable to load customer profile.');
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Unable to load customer profile.'),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _profileFuture = _loadProfile()),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              );
             }
             // hasData is false for null, so check the connection state.
             if (snapshot.connectionState != ConnectionState.done) {
@@ -245,8 +275,7 @@ class _OrderManagementBodyState extends State<_OrderManagementBody> {
       final confirmed = await showConfirmationDialog(
         context,
         title: 'Mark order as delivered?',
-        message:
-            'Confirm that this order has been handed over to the customer. This action will be recorded in the admin audit log.',
+        message: 'Confirm that this order has been handed over to the customer. This action will be recorded in the admin audit log.',
         confirmLabel: 'Confirm delivery',
       );
       if (!confirmed || !context.mounted) return;
@@ -254,8 +283,7 @@ class _OrderManagementBodyState extends State<_OrderManagementBody> {
       final confirmed = await showConfirmationDialog(
         context,
         title: 'Cancel this order?',
-        message:
-            'This will cancel the order and cannot be undone. The action will be recorded in the admin audit log.',
+        message: 'This will cancel the order and cannot be undone. The action will be recorded in the admin audit log.',
         confirmLabel: 'Yes, cancel order',
       );
       if (!confirmed || !context.mounted) return;
@@ -290,15 +318,11 @@ class _OrderManagementBodyState extends State<_OrderManagementBody> {
   }
 
   void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String _deliverySlotLabel(
-    DeliverySlotProvider provider,
-    String slotId,
-  ) {
+  String _deliverySlotLabel(DeliverySlotProvider provider, String slotId) {
     if (slotId.isEmpty) return 'Not set';
     for (final slot in provider.slots) {
       if (slot.id == slotId) {

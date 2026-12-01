@@ -45,6 +45,8 @@ Future<void> main() async {
   }
 
   final usersService = UsersService(firestore: firestore);
+  final productService = ProductService(firestore: firestore);
+  final deliverySlotService = DeliverySlotService(firestore: firestore);
   runApp(
     MultiProvider(
       providers: [
@@ -54,10 +56,16 @@ Future<void> main() async {
             users: usersService,
           ),
         ),
-        ChangeNotifierProvider(create: (_) => CartProvider()),
-        ChangeNotifierProvider(
-          create: (_) =>
-              ProductProvider(service: ProductService(firestore: firestore)),
+        ChangeNotifierProxyProvider<AuthProvider, CartProvider>(
+          create: (_) => CartProvider(),
+          update: (_, auth, cart) =>
+              (cart ?? CartProvider())..bindToUser(auth.user?.uid),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, ProductProvider>(
+          create: (_) => ProductProvider(service: productService),
+          update: (_, auth, provider) =>
+              (provider ?? ProductProvider(service: productService))
+                ..bindToUser(auth.user?.uid),
         ),
         ChangeNotifierProvider(
           create: (_) => OrderProvider(
@@ -70,10 +78,11 @@ Future<void> main() async {
             usersService: usersService,
           ),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DeliverySlotProvider(
-            service: DeliverySlotService(firestore: firestore),
-          ),
+        ChangeNotifierProxyProvider<AuthProvider, DeliverySlotProvider>(
+          create: (_) => DeliverySlotProvider(service: deliverySlotService),
+          update: (_, auth, provider) =>
+              (provider ?? DeliverySlotProvider(service: deliverySlotService))
+                ..bindToUser(auth.user?.uid),
         ),
       ],
       child: const MyApp(),

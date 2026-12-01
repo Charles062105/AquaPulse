@@ -28,5 +28,22 @@ void main() {
         expect(cart.items, isEmpty);
       },
     );
+
+    test('clears cart when the authenticated user changes', () {
+      final cart = CartProvider();
+      addTearDown(cart.dispose);
+
+      cart.bindToUser('customer-1');
+      cart.add('water-1');
+      cart.bindToUser('customer-1');
+      expect(cart.quantities, {'water-1': 1});
+
+      cart.bindToUser('customer-2');
+      expect(cart.items, isEmpty);
+
+      cart.add('water-2');
+      cart.bindToUser(null);
+      expect(cart.items, isEmpty);
+    });
   });
 }

@@ -4,20 +4,46 @@ import 'package:provider/provider.dart';
 import '../../../models/order.dart';
 import '../providers/order_provider.dart';
 
-class OrderDetailPage extends StatelessWidget {
+class OrderDetailPage extends StatefulWidget {
   final String orderId;
 
   const OrderDetailPage({super.key, required this.orderId});
 
   @override
+  State<OrderDetailPage> createState() => _OrderDetailPageState();
+}
+
+class _OrderDetailPageState extends State<OrderDetailPage> {
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Order details')),
       body: StreamBuilder<Order?>(
-        stream: context.read<OrderProvider>().watchOrder(orderId),
+        stream: context.read<OrderProvider>().watchOrder(widget.orderId),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Order details could not be loaded. Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() {}),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -31,6 +57,55 @@ class OrderDetailPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StatusHistoryPanel extends StatefulWidget {
+  final Order order;
+
+  const _StatusHistoryPanel({required this.order});
+
+  @override
+  State<_StatusHistoryPanel> createState() => _StatusHistoryPanelState();
+}
+
+class _StatusHistoryPanelState extends State<_StatusHistoryPanel> {
+  late Stream<List<OrderStatusHistory>> _historyStream;
+
+  Stream<List<OrderStatusHistory>> _openStream() =>
+      context.read<OrderProvider>().watchStatusHistory(widget.order.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _historyStream = _openStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatusHistoryPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order.id != widget.order.id) {
+      _historyStream = _openStream();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<List<OrderStatusHistory>>(
+    stream: _historyStream,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Row(
+          children: [
+            const Expanded(child: Text('Unable to load order status history.')),
+            TextButton(
+              onPressed: () => setState(() => _historyStream = _openStream()),
+              child: const Text('Retry'),
+            ),
+          ],
+        );
+      }
+      return _Timeline(order: widget.order, history: snapshot.data ?? const []);
+    },
+  );
 }
 
 class _Body extends StatelessWidget {
@@ -74,22 +149,7 @@ class _Body extends StatelessWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: StreamBuilder<List<OrderStatusHistory>>(
-              stream: context.read<OrderProvider>().watchStatusHistory(
-                order.id,
-              ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text(
-                    'Unable to load status history: ${snapshot.error}',
-                  );
-                }
-                return _Timeline(
-                  order: order,
-                  history: snapshot.data ?? const [],
-                );
-              },
-            ),
+            child: _StatusHistoryPanel(order: order),
           ),
         ),
         const SizedBox(height: 16),
@@ -245,17 +305,15 @@ class _Timeline extends StatelessWidget {
 
     final steps = order.timelineStatuses;
     final current = steps.indexOf(order.status ?? OrderStatus.pending);
-    final historyByStatus = {for (final item in history) item.toStatus: item};
+    final historyByStatus = {
+      for (final item in history) item.normalizedToStatus: item,
+    };
 
     return Column(
       children: List.generate(steps.length, (i) {
         final done = i <= current;
         final label = steps[i].label;
-        final entry =
-            historyByStatus[label] ??
-            (label == 'On Delivery'
-                ? historyByStatus['Out for Delivery']
-                : null);
+        final entry = historyByStatus[label];
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

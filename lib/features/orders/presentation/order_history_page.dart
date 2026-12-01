@@ -29,7 +29,28 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
               stream: context.read<OrderProvider>().watchUserOrders(uid),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 40),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Your orders could not be loaded. Check your connection and try again.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => setState(() {}),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -64,8 +85,10 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                               'Pending',
                               'Confirmed',
                               'Preparing',
+                              'Ready for Pickup',
                               'On Delivery',
                               'Delivered',
+                              'Cancelled',
                             ].map((status) {
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8),

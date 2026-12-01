@@ -143,6 +143,13 @@ class AuthProvider extends ChangeNotifier {
     String landmark = '',
     String deliveryInstructions = '',
   }) async {
+    final nameError = Validators.fullName(name);
+    if (nameError != null) {
+      _error = nameError;
+      _notify();
+      return false;
+    }
+
     final phone = Validators.normalizePhilippineMobile(contactNumber);
     if (phone == null) {
       _error = 'Enter a valid Philippine mobile number, such as 09XXXXXXXXX.';
@@ -151,8 +158,10 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _profileWriteInProgress = true;
+    User? createdUser;
     final ok = await _run(() async {
       final user = await _authService.register(email, password);
+      createdUser = user;
       await _usersService.createCustomerProfile(
         uid: user.uid,
         name: name,
@@ -172,6 +181,9 @@ class AuthProvider extends ChangeNotifier {
     _profileWriteInProgress = false;
     if (!ok) {
       final pendingError = _error;
+      if (createdUser != null) {
+        await _rollbackRegistration(createdUser!);
+      }
       await _handleAuthChange(_authService.currentUser);
       if (pendingError != null) {
         _error = pendingError;
@@ -179,6 +191,18 @@ class AuthProvider extends ChangeNotifier {
       }
     }
     return ok;
+  }
+
+  Future<void> _rollbackRegistration(User user) async {
+    try {
+      await user.delete();
+    } catch (_) {
+      try {
+        await _authService.signOut();
+      } catch (_) {
+        // The profile failure remains the primary error for the registration form.
+      }
+    }
   }
 
   Future<bool> sendPasswordReset(String email) {
@@ -334,7 +358,7 @@ class AuthProvider extends ChangeNotifier {
       case 'user-disabled':
         return 'This account has been disabled. Contact support.';
       case 'permission-denied':
-        return 'We could not save your profile. Please try again.';
+        return 'We could not save your profile. Check your connection and Firestore access, then try again.';
       case 'google-sign-out-failed':
         return 'Google sign-out could not be completed. Check your connection and try again.';
       case 'google-sign-in-failed':

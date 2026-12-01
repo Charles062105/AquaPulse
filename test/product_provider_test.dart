@@ -5,6 +5,24 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'restarts the catalog stream when the authenticated user changes',
+    () async {
+      final service = _FakeProductService();
+      final provider = ProductProvider(service: service);
+      addTearDown(provider.dispose);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(service.watchCalls, 1);
+      provider.bindToUser('customer-1');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(service.watchCalls, 2);
+      provider.bindToUser('customer-1');
+      expect(service.watchCalls, 2);
+    },
+  );
+
+  test(
     'search matches product descriptions as well as names and types',
     () async {
       final provider = ProductProvider(service: _FakeProductService());
@@ -45,33 +63,38 @@ void main() {
 }
 
 class _FakeProductService implements ProductService {
+  int watchCalls = 0;
+
   @override
-  Stream<List<Product>> watchProducts() => Stream.value(const [
-    Product(
-      id: 'water-1',
-      name: 'Purified Water Refill',
-      type: 'purified',
-      size: Product.fiveGallonSize,
-      description: 'Clean drinking water',
-      price: 25,
-    ),
-    Product(
-      id: 'water-2',
-      name: 'Legacy product',
-      type: 'mineral',
-      size: Product.fiveGallonSize,
-      description: 'Bottled product',
-      price: 35,
-    ),
-    Product(
-      id: 'water-archived',
-      name: 'Archived water',
-      type: 'purified',
-      size: Product.oneGallonSize,
-      price: 20,
-      archived: true,
-    ),
-  ]);
+  Stream<List<Product>> watchProducts() {
+    watchCalls++;
+    return Stream.value(const [
+      Product(
+        id: 'water-1',
+        name: 'Purified Water Refill',
+        type: 'purified',
+        size: Product.fiveGallonSize,
+        description: 'Clean drinking water',
+        price: 25,
+      ),
+      Product(
+        id: 'water-2',
+        name: 'Legacy product',
+        type: 'mineral',
+        size: Product.fiveGallonSize,
+        description: 'Bottled product',
+        price: 35,
+      ),
+      Product(
+        id: 'water-archived',
+        name: 'Archived water',
+        type: 'purified',
+        size: Product.oneGallonSize,
+        price: 20,
+        archived: true,
+      ),
+    ]);
+  }
 
   @override
   Future<void> add(Product product) async {}

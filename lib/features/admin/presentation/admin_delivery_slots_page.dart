@@ -92,6 +92,7 @@ class AdminDeliverySlotsPage extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(existing == null ? 'Create delivery slot' : 'Edit slot'),
           content: Form(
             key: formKey,

@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820" role="img" aria-labelledby="title description">
+  <title id="title">AQUÉRA Conceptual Framework</title>
+  <desc id="description">An input-process-output diagram showing customer and administrator inputs flowing through authenticated, validated AQUÉRA workflows to customer and administrator outputs.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#287d91"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #18313f; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #526b78; }
+      .panel { fill: #ffffff; stroke: #b6cbd3; stroke-width: 2; }
+      .panel-header { fill: #e7f5f6; }
+      .process-panel { fill: #f5fbfc; stroke: #37899a; stroke-width: 2.5; }
+      .process-header { fill: #d7eff1; }
+      .heading { font-size: 19px; font-weight: 700; }
+      .section { font-size: 16px; font-weight: 700; fill: #176b7e; }
+      .body { font-size: 14px; }
+      .small { font-size: 12px; fill: #526b78; }
+      .bullet { fill: #287d91; }
+      .connector { fill: none; stroke: #287d91; stroke-width: 3; marker-end: url(#arrow); }
+      .control { fill: #e8f2f7; stroke: #b6cbd3; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="820" fill="#ffffff"/>
+  <text class="title" x="48" y="52">IX. Conceptual Framework</text>
+  <text class="subtitle" x="49" y="80">AQUÉRA Water Refill Ordering System — Input, Process, and Output</text>
+
+  <path class="connector" d="M365 274 H455"/>
+  <path class="connector" d="M365 590 H455"/>
+  <path class="connector" d="M925 274 H1005"/>
+  <path class="connector" d="M925 590 H1005"/>
+
+  <g aria-label="Customer inputs">
+    <rect class="panel" x="50" y="135" width="315" height="278" rx="8"/>
+    <path class="panel-header" d="M58 135 H357 Q365 135 365 143 V194 H50 V143 Q50 135 58 135 Z"/>
+    <circle cx="78" cy="164" r="13" fill="#287d91"/>
+    <path d="M58 187 Q60 172 78 172 Q96 172 98 187" fill="#287d91"/>
+    <text class="heading" x="110" y="171">Customer Inputs</text>
+    <circle class="bullet" cx="70" cy="223" r="3.5"/>
+    <text class="body" x="83" y="228">Account and profile details</text>
+    <circle class="bullet" cx="70" cy="257" r="3.5"/>
+    <text class="body" x="83" y="262">Product search and filter requests</text>
+    <circle class="bullet" cx="70" cy="291" r="3.5"/>
+    <text class="body" x="83" y="296">Cart items and quantities</text>
+    <circle class="bullet" cx="70" cy="325" r="3.5"/>
+    <text class="body" x="83" y="330">Pickup or delivery choice</text>
+    <circle class="bullet" cx="70" cy="359" r="3.5"/>
+    <text class="body" x="83" y="364">Contact, address, and delivery slot</text>
+    <circle class="bullet" cx="70" cy="393" r="3.5"/>
+    <text class="body" x="83" y="398">Existing-container counts</text>
+  </g>
+
+  <g aria-label="Administrator inputs">
+    <rect class="panel" x="50" y="445" width="315" height="300" rx="8"/>
+    <path class="panel-header" d="M58 445 H357 Q365 445 365 453 V504 H50 V453 Q50 445 58 445 Z"/>
+    <circle cx="78" cy="474" r="13" fill="#287d91"/>
+    <path d="M58 497 Q60 482 78 482 Q96 482 98 497" fill="#287d91"/>
+    <text class="heading" x="110" y="481">Administrator Inputs</text>
+    <circle class="bullet" cx="70" cy="535" r="3.5"/>
+    <text class="body" x="83" y="540">Product details and image updates</text>
+    <circle class="bullet" cx="70" cy="574" r="3.5"/>
+    <text class="body" x="83" y="579">Delivery schedules and capacity</text>
+    <circle class="bullet" cx="70" cy="613" r="3.5"/>
+    <text class="body" x="83" y="618">Order status actions</text>
+    <circle class="bullet" cx="70" cy="652" r="3.5"/>
+    <text class="body" x="83" y="657">Cash payment confirmation</text>
+    <circle class="bullet" cx="70" cy="691" r="3.5"/>
+    <text class="body" x="83" y="696">Transaction review and filters</text>
+  </g>
+
+  <g aria-label="AQUÉRA application processes">
+    <rect class="process-panel" x="465" y="115" width="460" height="630" rx="10"/>
+    <path class="process-header" d="M475 115 H915 Q925 115 925 125 V176 H465 V125 Q465 115 475 115 Z"/>
+    <text class="heading" x="695" y="153" text-anchor="middle">AQUÉRA Application Processes</text>
+    <text class="small" x="695" y="198" text-anchor="middle">Flutter • Firebase Authentication / Firestore • Cloudinary images</text>
+
+    <text class="section" x="495" y="236">Customer processes</text>
+    <circle class="bullet" cx="502" cy="260" r="3"/>
+    <text class="body" x="514" y="265">Authenticate and load customer profile</text>
+    <circle class="bullet" cx="502" cy="287" r="3"/>
+    <text class="body" x="514" y="292">Browse, search, and filter available products</text>
+    <circle class="bullet" cx="502" cy="314" r="3"/>
+    <text class="body" x="514" y="319">Manage cart and checkout information</text>
+    <circle class="bullet" cx="502" cy="341" r="3"/>
+    <text class="body" x="514" y="346">Validate contact, address, and delivery slot</text>
+    <circle class="bullet" cx="502" cy="368" r="3"/>
+    <text class="body" x="514" y="373">Calculate refill, container, fee, and total</text>
+    <circle class="bullet" cx="502" cy="395" r="3"/>
+    <text class="body" x="514" y="400">Recheck prices; reserve slot and create order</text>
+    <circle class="bullet" cx="502" cy="422" r="3"/>
+    <text class="body" x="514" y="427">Track order status and payment state</text>
+
+    <line x1="495" y1="449" x2="895" y2="449" stroke="#c6dce1" stroke-width="1.5"/>
+    <text class="section" x="495" y="477">Administrator processes</text>
+    <circle class="bullet" cx="502" cy="501" r="3"/>
+    <text class="body" x="514" y="506">Manage products, availability, and images</text>
+    <circle class="bullet" cx="502" cy="528" r="3"/>
+    <text class="body" x="514" y="533">Manage delivery schedules and capacity</text>
+    <circle class="bullet" cx="502" cy="555" r="3"/>
+    <text class="body" x="514" y="560">Apply permitted order status transitions</text>
+    <circle class="bullet" cx="502" cy="582" r="3"/>
+    <text class="body" x="514" y="587">Confirm cash received at customer handover</text>
+    <circle class="bullet" cx="502" cy="609" r="3"/>
+    <text class="body" x="514" y="614">Review transactions and recognized sales</text>
+
+    <rect class="control" x="490" y="640" width="410" height="82" rx="7"/>
+    <text class="section" x="510" y="665">Controls throughout</text>
+    <text class="small" x="510" y="687">Input and business-rule validation • role-based access</text>
+    <text class="small" x="510" y="706">Firestore rules • atomic writes • immutable audit history</text>
+  </g>
+
+  <g aria-label="System outputs">
+    <rect class="panel" x="1015" y="135" width="335" height="610" rx="8"/>
+    <path class="panel-header" d="M1023 135 H1342 Q1350 135 1350 143 V194 H1015 V143 Q1015 135 1023 135 Z"/>
+    <rect x="1041" y="151" width="21" height="31" rx="4" fill="none" stroke="#287d91" stroke-width="3"/>
+    <line x1="1047" y1="157" x2="1056" y2="157" stroke="#287d91" stroke-width="2"/>
+    <circle cx="1051.5" cy="177" r="1.5" fill="#287d91"/>
+    <text class="heading" x="1080" y="171">Outputs</text>
+
+    <text class="section" x="1045" y="225">Customer outputs</text>
+    <circle class="bullet" cx="1052" cy="252" r="3.5"/>
+    <text class="body" x="1065" y="257">Available product catalog and cart</text>
+    <circle class="bullet" cx="1052" cy="285" r="3.5"/>
+    <text class="body" x="1065" y="290">Order confirmation and order ID</text>
+    <circle class="bullet" cx="1052" cy="318" r="3.5"/>
+    <text class="body" x="1065" y="323">Order history and status timeline</text>
+    <circle class="bullet" cx="1052" cy="351" r="3.5"/>
+    <text class="body" x="1065" y="356">Total, cash payment state, and feedback</text>
+
+    <line x1="1045" y1="382" x2="1320" y2="382" stroke="#c6dce1" stroke-width="1.5"/>
+    <text class="section" x="1045" y="414">Administrator outputs</text>
+    <circle class="bullet" cx="1052" cy="441" r="3.5"/>
+    <text class="body" x="1065" y="446">Order queue and dashboard summaries</text>
+    <circle class="bullet" cx="1052" cy="474" r="3.5"/>
+    <text class="body" x="1065" y="479">Updated product and schedule records</text>
+    <circle class="bullet" cx="1052" cy="507" r="3.5"/>
+    <text class="body" x="1065" y="512">Audited order and payment records</text>
+    <circle class="bullet" cx="1052" cy="540" r="3.5"/>
+    <text class="body" x="1065" y="545">Recognized sales (Delivered and Paid)</text>
+
+    <rect x="1045" y="590" width="275" height="95" rx="7" fill="#f3f8fa"/>
+    <text class="small" x="1060" y="617">System behavior is governed by</text>
+    <text class="small" x="1060" y="639">current access rules, order lifecycle,</text>
+    <text class="small" x="1060" y="661">cash-only payments, and audit controls.</text>
+  </g>
+</svg>

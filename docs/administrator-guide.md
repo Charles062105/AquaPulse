@@ -1,5 +1,8 @@
 # Administrator guide
 
+For a screen-by-screen purpose and screenshot layout, see the
+[screen guide](screen-guide.md).
+
 ## Administrator access
 
 There is no in-app administrator registration or role switch. A trusted

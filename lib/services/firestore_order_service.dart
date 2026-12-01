@@ -47,7 +47,10 @@ class FirestoreOrderService {
     final normalizedRecipientPhone = Validators.normalizePhilippineMobile(
       recipientPhone,
     );
-    if (fulfillment == 'Delivery' && normalizedRecipientPhone == null) {
+    if (Validators.fullName(recipientName) != null) {
+      throw const OrderException('Enter a valid contact name.');
+    }
+    if (normalizedRecipientPhone == null) {
       throw const OrderException('Enter a valid recipient phone number.');
     }
     final orderId =
@@ -164,8 +167,8 @@ class FirestoreOrderService {
         items: orderItems,
         fulfillment: fulfillment,
         deliveryAddress: isDelivery ? deliveryAddress.trim() : '',
-        recipientName: isDelivery ? recipientName.trim() : '',
-        recipientPhone: isDelivery ? normalizedRecipientPhone! : '',
+        recipientName: recipientName.trim(),
+        recipientPhone: normalizedRecipientPhone,
         deliverySlotId: isDelivery ? deliverySlotId : '',
         fee: fee,
         total: subtotal + fee,
@@ -281,10 +284,7 @@ class FirestoreOrderService {
       throw const OrderException('Choose a valid payment method.');
     }
     if (fulfillment == 'Delivery' &&
-        (deliveryAddress.trim().isEmpty ||
-            recipientName.trim().isEmpty ||
-            Validators.normalizePhilippineMobile(recipientPhone) == null ||
-            deliverySlotId.trim().isEmpty)) {
+        (deliveryAddress.trim().isEmpty || deliverySlotId.trim().isEmpty)) {
       throw const OrderException(
         'Enter the delivery address, recipient details, and a delivery slot.',
       );

@@ -66,6 +66,17 @@ beforeEach(async () => {
       archived: false,
       imageUrl: '',
     });
+    await setDoc(doc(context.firestore(), 'products/water-1-liter'), {
+      name: 'Purified 1 liter',
+      type: 'purified',
+      size: '1-liter',
+      volumeMilliGallons: 264,
+      description: 'Clean drinking water',
+      price: 10,
+      available: true,
+      archived: false,
+      imageUrl: '',
+    });
   });
 });
 
@@ -266,6 +277,22 @@ test('customer order creation checks current prices and order integrity', async 
   }).firestore();
 
   await assertSucceeds(createPickupOrder(db, orderId, 50));
+  await assertFails(
+    runTransaction(db, async (transaction) => {
+      transaction.set(doc(db, 'orders/AQ-20270101-bcdefghijklmnopqrstu'), {
+        ...pickupOrder('AQ-20270101-bcdefghijklmnopqrstu'),
+        recipientPhone: '',
+      });
+    }),
+  );
+  await assertFails(
+    runTransaction(db, async (transaction) => {
+      transaction.set(doc(db, 'orders/AQ-20270101-cccccccccccccccccccc'), {
+        ...pickupOrder('AQ-20270101-cccccccccccccccccccc'),
+        recipientName: '',
+      });
+    }),
+  );
   await assertFails(
     createPickupOrder(
       db,
@@ -479,6 +506,194 @@ test('delivery slot booking and pre-dispatch cancellation release are atomic', a
   await assertFails(deleteDoc(releaseHistoryRef));
 });
 
+test('delivery orders with one- and five-gallon products can reserve a slot', async () => {
+  const slotId = '2099-01-05-09:00';
+  await seedDeliverySlot(slotId, 0, 4);
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'products/water-1'), {
+      price: 30,
+    });
+  });
+
+  const db = environment.authenticatedContext(customerUid, {
+    email: 'customer@example.com',
+  }).firestore();
+  const slotRef = doc(db, `deliverySlots/${slotId}`);
+  const orderRef = doc(db, `orders/${orderId}`);
+  const reservationRef = doc(db, `deliverySlotReservations/${orderId}`);
+  await runTransaction(db, async (transaction) => {
+    const slot = await transaction.get(slotRef);
+    transaction.set(orderRef, {
+      ...pickupOrder(orderId),
+      items: [
+        {
+          productId: 'water-1-gallon',
+          name: 'Purified 1 gallon',
+          size: '1-gallon',
+          unitPrice: 10,
+          quantity: 1,
+          containerQuantity: 0,
+          containerUnitPrice: 0,
+          containerSubtotal: 0,
+          subtotal: 10,
+        },
+        {
+          productId: 'water-1',
+          name: 'Purified water',
+          size: '5-gallon',
+          unitPrice: 30,
+          quantity: 1,
+          containerQuantity: 0,
+          containerUnitPrice: 0,
+          containerSubtotal: 0,
+          subtotal: 30,
+        },
+      ],
+      fulfillment: 'Delivery',
+      deliveryAddress: 'Gwapo ko, Bucana, Davao City',
+      deliverySlotId: slotId,
+      fee: 0,
+      total: 40,
+      paymentMethod: 'Cash on Delivery',
+    });
+    transaction.update(slotRef, {
+      bookedCount: slot.data().bookedCount + 1,
+      lastReservationOrderId: orderId,
+    });
+    transaction.set(reservationRef, {
+      orderId,
+      slotId,
+      userId: customerUid,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+  });
+});
+
+test('pickup orders with one- and five-gallon products are permitted', async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'products/water-1'), {
+      price: 30,
+    });
+  });
+  const db = environment.authenticatedContext(customerUid, {
+    email: 'customer@example.com',
+  }).firestore();
+  await setDoc(doc(db, `orders/${orderId}`), {
+    ...pickupOrder(orderId),
+    items: [
+      {
+        productId: 'water-1-gallon',
+        name: 'Purified 1 gallon',
+        size: '1-gallon',
+        unitPrice: 10,
+        quantity: 1,
+        containerQuantity: 0,
+        containerUnitPrice: 0,
+        containerSubtotal: 0,
+        subtotal: 10,
+      },
+      {
+        productId: 'water-1',
+        name: 'Purified water',
+        size: '5-gallon',
+        unitPrice: 30,
+        quantity: 1,
+        containerQuantity: 0,
+        containerUnitPrice: 0,
+        containerSubtotal: 0,
+        subtotal: 30,
+      },
+    ],
+    total: 40,
+  });
+});
+
+test('three-product pickup and delivery orders are permitted atomically', async () => {
+  const deliveryOrderId = 'AQ-20270101-11111111111111111111';
+  const pickupOrderId = 'AQ-20270101-22222222222222222222';
+  const slotId = '2099-01-06-09:00';
+  await seedDeliverySlot(slotId, 0, 4);
+
+  const db = environment.authenticatedContext(customerUid, {
+    email: 'customer@example.com',
+  }).firestore();
+  const items = [
+    {
+      productId: 'water-1-gallon',
+      name: 'Purified 1 gallon',
+      size: '1-gallon',
+      unitPrice: 10,
+      quantity: 1,
+      containerQuantity: 0,
+      containerUnitPrice: 0,
+      containerSubtotal: 0,
+      subtotal: 10,
+    },
+    {
+      productId: 'water-1-liter',
+      name: 'Purified 1 liter',
+      size: '1-liter',
+      unitPrice: 10,
+      quantity: 1,
+      containerQuantity: 0,
+      containerUnitPrice: 0,
+      containerSubtotal: 0,
+      subtotal: 10,
+    },
+    {
+      productId: 'water-1',
+      name: 'Purified water',
+      size: '5-gallon',
+      unitPrice: 25,
+      quantity: 1,
+      containerQuantity: 0,
+      containerUnitPrice: 0,
+      containerSubtotal: 0,
+      subtotal: 25,
+    },
+  ];
+
+  await runTransaction(db, async (transaction) => {
+    transaction.set(doc(db, `orders/${pickupOrderId}`), {
+      ...pickupOrder(pickupOrderId),
+      items,
+      total: 45,
+    });
+  });
+
+  const slotRef = doc(db, `deliverySlots/${slotId}`);
+  const orderRef = doc(db, `orders/${deliveryOrderId}`);
+  const reservationRef = doc(
+    db,
+    `deliverySlotReservations/${deliveryOrderId}`,
+  );
+  await runTransaction(db, async (transaction) => {
+    const slot = await transaction.get(slotRef);
+    transaction.set(orderRef, {
+      ...pickupOrder(deliveryOrderId),
+      items,
+      fulfillment: 'Delivery',
+      deliveryAddress: '12 Sample Street, Bucana, Davao City',
+      deliverySlotId: slotId,
+      fee: 0,
+      total: 45,
+      paymentMethod: 'Cash on Delivery',
+    });
+    transaction.update(slotRef, {
+      bookedCount: slot.data().bookedCount + 1,
+      lastReservationOrderId: deliveryOrderId,
+    });
+    transaction.set(reservationRef, {
+      orderId: deliveryOrderId,
+      slotId,
+      userId: customerUid,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+  });
+});
+
 test('delivery fee applies below three gallons and is waived at three gallons', async () => {
   const slotId = '2099-01-02-09:00';
   const twoGallonOrderId = `AQ-20270101-${'d'.repeat(20)}`;
@@ -623,8 +838,8 @@ function pickupOrder(id, containerQuantity = 0) {
     ],
     fulfillment: 'Pickup',
     deliveryAddress: '',
-    recipientName: '',
-    recipientPhone: '',
+    recipientName: 'Maria Customer',
+    recipientPhone: '09171234567',
     deliverySlotId: '',
     fee: 0,
     total: 50,

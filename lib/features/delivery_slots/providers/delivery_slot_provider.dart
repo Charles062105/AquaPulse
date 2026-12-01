@@ -15,6 +15,7 @@ class DeliverySlotProvider extends ChangeNotifier {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  String? _boundUserId;
 
   DeliverySlotProvider({DeliverySlotService? service})
     : _service = service ?? DeliverySlotService() {
@@ -48,6 +49,12 @@ class DeliverySlotProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     _listen();
+  }
+
+  void bindToUser(String? userId) {
+    if (_boundUserId == userId) return;
+    _boundUserId = userId;
+    reload();
   }
 
   List<DeliverySlot> get slots => List.unmodifiable(_slots);

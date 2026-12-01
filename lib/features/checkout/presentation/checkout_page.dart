@@ -40,6 +40,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final Map<String, int?> _existingContainerCounts = {};
   bool _allowPop = false;
   bool _confirmingLeave = false;
+  bool _placingOrder = false;
 
   bool get _isDelivery => _fulfillment == 'Delivery';
 
@@ -76,83 +77,98 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Future<void> _placeOrder() async {
+    final orderProvider = context.read<OrderProvider>();
+    if (_placingOrder || orderProvider.submitting) return;
     if (!_formKey.currentState!.validate()) return;
 
-    final cart = context.read<CartProvider>();
-    final products = {
-      for (final product in context.read<ProductProvider>().allProducts)
-        product.id: product,
-    };
-    final newContainerCounts = <String, int>{};
-    for (final item in cart.items) {
-      final existingCount = _existingContainerCounts[item.productId];
-      if (existingCount == null) {
-        await _showError(
-          'Choose how many ${products[item.productId]?.sizeLabel ?? 'matching'} containers you already have.',
-        );
-        return;
+    setState(() => _placingOrder = true);
+    try {
+      final cart = context.read<CartProvider>();
+      final products = {
+        for (final product in context.read<ProductProvider>().allProducts)
+          product.id: product,
+      };
+      final newContainerCounts = <String, int>{};
+      for (final item in cart.items) {
+        final existingCount = _existingContainerCounts[item.productId];
+        if (existingCount == null) {
+          await _showError(
+            'Choose how many ${products[item.productId]?.sizeLabel ?? 'matching'} containers you already have.',
+          );
+          return;
+        }
+        final needed = item.quantity - existingCount;
+        final product = products[item.productId];
+        if (needed > 0 &&
+            (product?.containerPrice == null ||
+                product!.containerPrice! <= 0)) {
+          await _showError(
+            'A new-container price is not set for ${product?.sizeLabel ?? 'this size'}. Please contact the store or go back and change your order.',
+          );
+          return;
+        }
+        newContainerCounts[item.productId] = needed;
       }
-      final needed = item.quantity - existingCount;
-      final product = products[item.productId];
-      if (needed > 0 &&
-          (product?.containerPrice == null || product!.containerPrice! <= 0)) {
-        await _showError(
-          'A new-container price is not set for ${product?.sizeLabel ?? 'this size'}. Please contact the store or go back and change your order.',
-        );
-        return;
-      }
-      newContainerCounts[item.productId] = needed;
-    }
 
-    final containerSummary = _containerPurchaseSummary(
-      cart.items,
-      products,
-      newContainerCounts,
-    );
-    if (containerSummary.isNotEmpty) {
-      final confirmed = await showConfirmationDialog(
+      final containerSummary = _containerPurchaseSummary(
+        cart.items,
+        products,
+        newContainerCounts,
+      );
+      if (containerSummary.isNotEmpty) {
+        final confirmed = await showConfirmationDialog(
+          context,
+          title: 'Add matching containers?',
+          message:
+              '$containerSummary\n\nContinue with these one-time container purchases?',
+          confirmLabel: 'Continue to checkout',
+          cancelLabel: 'Go back and change',
+        );
+        if (!confirmed || !mounted) return;
+      }
+
+      final auth = context.read<AuthProvider>();
+      final userId = auth.user?.uid ?? auth.profile?.uid;
+      if (userId == null) {
+        await _showError('Sign in before placing an order.');
+        return;
+      }
+      if (auth.profile != null &&
+          auth.user != null &&
+          auth.profile!.uid != auth.user!.uid) {
+        await _showError(
+          'Your account information is out of sync. Sign out, sign back in, and try again.',
+        );
+        return;
+      }
+
+      final order = await orderProvider.createOrder(
+        userId: userId,
+        cartItems: cart.items,
+        newContainerCounts: newContainerCounts,
+        fulfillment: _fulfillment,
+        paymentMethod: _payment,
+        deliveryAddress: _isDelivery ? _fullDeliveryAddress : '',
+        recipientName: _name.text,
+        recipientPhone: _phone.text,
+        deliverySlotId: _deliverySlotId ?? '',
+      );
+      if (!mounted) return;
+      if (order == null) {
+        await _showError(
+          orderProvider.error ?? 'Could not place the order. Try again.',
+        );
+        return;
+      }
+      cart.clear();
+      Navigator.pushAndRemoveUntil(
         context,
-        title: 'Add matching containers?',
-        message:
-            '$containerSummary\n\nContinue with these one-time container purchases?',
-        confirmLabel: 'Continue to checkout',
-        cancelLabel: 'Go back and change',
+        MaterialPageRoute(builder: (_) => OrderConfirmationPage(order: order)),
+        (route) => route.isFirst,
       );
-      if (!confirmed || !mounted) return;
+    } finally {
+      if (mounted) setState(() => _placingOrder = false);
     }
-
-    final auth = context.read<AuthProvider>();
-    final userId = auth.profile?.uid ?? auth.user?.uid;
-    if (userId == null) {
-      await _showError('Sign in before placing an order.');
-      return;
-    }
-
-    final orderProvider = context.read<OrderProvider>();
-    final order = await orderProvider.createOrder(
-      userId: userId,
-      cartItems: cart.items,
-      newContainerCounts: newContainerCounts,
-      fulfillment: _fulfillment,
-      paymentMethod: _payment,
-      deliveryAddress: _isDelivery ? _fullDeliveryAddress : '',
-      recipientName: _name.text,
-      recipientPhone: _phone.text,
-      deliverySlotId: _deliverySlotId ?? '',
-    );
-    if (!mounted) return;
-    if (order == null) {
-      await _showError(
-        orderProvider.error ?? 'Could not place the order. Try again.',
-      );
-      return;
-    }
-    cart.clear();
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => OrderConfirmationPage(order: order)),
-      (route) => route.isFirst,
-    );
   }
 
   Future<void> _showError(String message) async {
@@ -249,6 +265,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final scheduleBlocked =
         _isDelivery &&
         (slots.loading || slots.error != null || slots.availableSlots.isEmpty);
+    final selectedDeliverySlotAvailable = slots.availableSlots.any(
+      (slot) => slot.id == _deliverySlotId,
+    );
     final deliveryFee =
         _isDelivery &&
             volumeMilliGallons < Product.minimumDeliveryVolumeMilliGallons
@@ -414,6 +433,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ),
                         );
                       }),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const ValueKey('checkout-contact-name'),
+                        controller: _name,
+                        maxLength: 80,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: _isDelivery
+                              ? 'Recipient name'
+                              : 'Customer name',
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: Validators.fullName,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('checkout-contact-phone'),
+                        controller: _phone,
+                        maxLength: 24,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: _isDelivery
+                              ? 'Recipient phone'
+                              : 'Customer phone',
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: Validators.philippineMobile,
+                      ),
                       if (_isDelivery) ...[
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
@@ -445,6 +492,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
+                          key: const ValueKey('delivery-address-field'),
                           controller: _address,
                           maxLength: 120,
                           textCapitalization: TextCapitalization.words,
@@ -463,37 +511,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                 value,
                                 label: 'House number and street',
                               ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _name,
-                          maxLength: 80,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'Recipient name',
-                            border: OutlineInputBorder(),
-                          ),
-                          validator: (value) =>
-                              Validators.requiredText(
-                                value,
-                                label: 'the recipient name',
-                              ) ??
-                              Validators.optionalText(
-                                value,
-                                label: 'Recipient name',
-                                max: 80,
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _phone,
-                          maxLength: 24,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(
-                            labelText: 'Recipient phone',
-                            border: OutlineInputBorder(),
-                          ),
-                          validator: Validators.philippineMobile,
                         ),
                         const SizedBox(height: 12),
                         if (slots.loading)
@@ -518,11 +535,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           )
                         else
                           DropdownButtonFormField<String>(
-                            key: const ValueKey('delivery-slot-field'),
-                            initialValue:
-                                slots.availableSlots.any(
-                                  (slot) => slot.id == _deliverySlotId,
-                                )
+                            key: ValueKey(
+                              selectedDeliverySlotAvailable ||
+                                      _deliverySlotId == null
+                                  ? 'delivery-slot-field'
+                                  : 'delivery-slot-field-invalid-selection',
+                            ),
+                            initialValue: selectedDeliverySlotAvailable
                                 ? _deliverySlotId
                                 : null,
                             decoration: const InputDecoration(
@@ -620,7 +639,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(height: 24),
                       FilledButton(
                         onPressed:
-                            orderProvider.submitting ||
+                            _placingOrder ||
+                                orderProvider.submitting ||
                                 catalogBlocked ||
                                 scheduleBlocked ||
                                 containerPricingBlocked

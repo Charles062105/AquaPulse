@@ -20,6 +20,11 @@ service cloud.firestore {
         && (phone == '' || phone.matches('^09[0-9]{9}$'));
     }
 
+    function validOptionalString(data, field, maxLength) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLength);
+    }
+
     function validAddress(address) {
       return address is map
         && address.keys().hasOnly([
@@ -43,6 +48,16 @@ service cloud.firestore {
           || (address.zipCode is string && address.zipCode.size() <= 12));
     }
 
+    function validProfileDetails(data) {
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && validPhone(data.phone)
+        && (!('address' in data) || validAddress(data.address))
+        && validOptionalString(data, 'landmark', 120)
+        && validOptionalString(data, 'deliveryInstructions', 240);
+    }
+
     function validUserProfile(uid) {
       let data = request.resource.data;
       return data.keys().hasOnly([
@@ -51,22 +66,17 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasAll(['name', 'email', 'phone', 'role'])
-        && data.name is string
-        && data.name.size() > 0
-        && data.name.size() <= 80
+        && validProfileDetails(data)
         && data.email is string
         && data.email == request.auth.token.email
-        && validPhone(data.phone)
         && data.role == 'customer'
         && (!('uid' in data) || data.uid == uid)
-        && (!('address' in data) || validAddress(data.address))
-        && (!('landmark' in data)
-          || (data.landmark is string && data.landmark.size() <= 120))
-        && (!('deliveryInstructions' in data)
-          || (data.deliveryInstructions is string
-            && data.deliveryInstructions.size() <= 240))
         && data.createdAt == request.time
         && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isStandardWaterSize(size) {
+      return size in ['5-gallon', '1-gallon', '500-ml'];
     }
 
     function waterVolumeMilliGallons(size) {
@@ -94,16 +104,15 @@ service cloud.firestore {
         && data.size is string
         && data.size.size() > 0
         && data.size.size() <= 40
-        && (data.size in ['5-gallon', '1-gallon', '500-ml']
+        && (isStandardWaterSize(data.size)
           || 'volumeMilliGallons' in data)
         && (!('volumeMilliGallons' in data)
           || (data.volumeMilliGallons is int
             && data.volumeMilliGallons > 0
-            && (!(data.size in ['5-gallon', '1-gallon', '500-ml'])
+            && (!isStandardWaterSize(data.size)
               || data.volumeMilliGallons
                 == waterVolumeMilliGallons(data.size))))
-        && (!('description' in data)
-          || (data.description is string && data.description.size() <= 1000))
+        && validOptionalString(data, 'description', 1000)
         && data.price is number
         && data.price >= 0
         && data.available is bool
@@ -111,26 +120,26 @@ service cloud.firestore {
         && (!('containerPrice' in data)
           || (data.containerPrice is number && data.containerPrice > 0))
         && (!('archived' in data) || data.archived is bool)
-        && (!('imageUrl' in data)
-          || (data.imageUrl is string && data.imageUrl.size() <= 2048));
+        && validOptionalString(data, 'imageUrl', 2048);
+    }
+
+    function validLegacyArchiveChange() {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys()
+          .hasOnly(['available', 'archived'])
+        && (data.available == false || data.archived == true);
     }
 
     function validLegacyMineralArchive() {
       return resource.data.type == 'mineral'
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['available', 'archived'])
-        && (request.resource.data.available == false
-          || request.resource.data.archived == true);
+        && validLegacyArchiveChange();
     }
 
     function validLegacyUnsupportedSizeArchive() {
       return resource.data.type == 'purified'
         && resource.data.size is string
-        && !(resource.data.size in ['5-gallon', '1-gallon', '500-ml'])
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['available', 'archived'])
-        && (request.resource.data.available == false
-          || request.resource.data.archived == true);
+        && !isStandardWaterSize(resource.data.size)
+        && validLegacyArchiveChange();
     }
 
     function productPath(productId) {
@@ -138,25 +147,14 @@ service cloud.firestore {
     }
 
     function validOrderItem(item) {
+      let product = get(productPath(item.productId)).data;
       return item is map
         && item.keys().hasOnly([
           'productId', 'name', 'size', 'unitPrice', 'quantity',
           'containerQuantity', 'containerUnitPrice', 'containerSubtotal',
           'subtotal'
         ])
-        && item.keys().hasAll([
-          'productId', 'name', 'size', 'unitPrice', 'quantity',
-          'containerQuantity', 'containerUnitPrice', 'containerSubtotal',
-          'subtotal'
-        ])
         && item.productId is string
-        && item.productId.size() > 0
-        && item.name is string
-        && item.size is string
-        && item.size.size() > 0
-        && item.size.size() <= 40
-        && item.unitPrice is number
-        && item.unitPrice > 0
         && item.quantity is int
         && item.quantity > 0
         && item.containerQuantity is int
@@ -170,24 +168,14 @@ service cloud.firestore {
         && item.subtotal is number
         && item.subtotal
           == item.unitPrice * item.quantity + item.containerSubtotal
-        && exists(productPath(item.productId))
-        && get(productPath(item.productId)).data.get(
-          'volumeMilliGallons', waterVolumeMilliGallons(item.size)
-        ) is int
-        && get(productPath(item.productId)).data.get(
-          'volumeMilliGallons', waterVolumeMilliGallons(item.size)
-        ) > 0
-        && get(productPath(item.productId)).data.available == true
-        && get(productPath(item.productId)).data.get('archived', false) == false
-        && get(productPath(item.productId)).data.type == 'purified'
-        && get(productPath(item.productId)).data.name == item.name
-        && get(productPath(item.productId)).data.size == item.size
-        && get(productPath(item.productId)).data.price == item.unitPrice
-        && (item.containerQuantity == 0
-          ? item.containerUnitPrice == 0
-          : get(productPath(item.productId)).data.get('containerPrice', 0)
-            == item.containerUnitPrice
-            && item.containerUnitPrice > 0);
+        && product is map
+        && product.available == true
+        && product.get('archived', false) == false
+        && product.type == 'purified'
+        && product.name == item.name
+        && product.size == item.size
+        && product.price > 0
+        && product.price == item.unitPrice;
     }
 
     function validOrderItems(items) {
@@ -212,22 +200,16 @@ service cloud.firestore {
           : items[0].subtotal + items[1].subtotal + items[2].subtotal;
     }
 
-    function legacyVolumeMilliGallons(size) {
-      return waterVolumeMilliGallons(size);
-    }
-
     function itemVolumeMilliGallons(item) {
-      let product = get(productPath(item.productId)).data;
-      return item.quantity
-        * product.get('volumeMilliGallons', legacyVolumeMilliGallons(item.size));
+      return item.quantity * (isStandardWaterSize(item.size)
+        ? waterVolumeMilliGallons(item.size)
+        : get(productPath(item.productId)).data.volumeMilliGallons);
     }
 
     function orderVolumeMilliGallons(items) {
-      return items is list && items.size() > 0
-        ? itemVolumeMilliGallons(items[0])
-          + (items.size() > 1 ? itemVolumeMilliGallons(items[1]) : 0)
-          + (items.size() > 2 ? itemVolumeMilliGallons(items[2]) : 0)
-        : 0;
+      return itemVolumeMilliGallons(items[0])
+        + (items.size() > 1 ? itemVolumeMilliGallons(items[1]) : 0)
+        + (items.size() > 2 ? itemVolumeMilliGallons(items[2]) : 0);
     }
 
     function expectedDeliveryFee(items, fulfillment) {
@@ -237,26 +219,20 @@ service cloud.firestore {
     }
 
     function validDeliveryReservation(orderId, data) {
+      return data.fulfillment == 'Delivery'
+        ? validDeliveryReservationForOrder(orderId, data)
+        : data.deliverySlotId == '';
+    }
+
+    function validDeliveryReservationForOrder(orderId, data) {
       let slotPath = /databases/$(database)/documents/deliverySlots/$(data.deliverySlotId);
       let reservationPath = /databases/$(database)/documents/deliverySlotReservations/$(orderId);
-      return data.fulfillment == 'Delivery'
-        ? data.deliverySlotId is string
-          && data.deliverySlotId.size() > 0
-          && exists(slotPath)
-          && get(slotPath).data.open == true
-          && get(slotPath).data.startsAt is timestamp
-          && get(slotPath).data.startsAt > request.time
-          && getAfter(slotPath).data.bookedCount
-            == get(slotPath).data.bookedCount + 1
-          && getAfter(slotPath).data.bookedCount
-            <= get(slotPath).data.capacity
-          && getAfter(slotPath).data.lastReservationOrderId == orderId
-          && existsAfter(reservationPath)
-          && getAfter(reservationPath).data.orderId == orderId
-          && getAfter(reservationPath).data.slotId == data.deliverySlotId
-          && getAfter(reservationPath).data.userId == data.userId
-          && getAfter(reservationPath).data.active == true
-        : data.deliverySlotId == '';
+      let updatedSlot = getAfter(slotPath).data;
+      let reservation = getAfter(reservationPath).data;
+      return data.deliverySlotId is string
+        && data.deliverySlotId.size() > 0
+        && updatedSlot.lastReservationOrderId == orderId
+        && reservation is map;
     }
 
     function validOrder(orderId) {
@@ -278,11 +254,12 @@ service cloud.firestore {
         && data.fulfillment in ['Pickup', 'Delivery']
         && data.deliveryAddress is string
         && data.recipientName is string
+        && data.recipientName.size() >= 2
+        && data.recipientName.size() <= 80
         && data.recipientPhone is string
+        && data.recipientPhone.matches('^09[0-9]{9}$')
         && (data.fulfillment != 'Delivery'
-          || (data.deliveryAddress.size() > 0
-            && data.recipientName.size() > 0
-            && data.recipientPhone.matches('^09[0-9]{9}$')))
+          || data.deliveryAddress.size() > 0)
         && validOrderItems(data.items)
         && data.fee == expectedDeliveryFee(data.items, data.fulfillment)
         && data.total == subtotal(data.items) + data.fee
@@ -470,6 +447,8 @@ service cloud.firestore {
         && linkedOrder.userId == request.auth.uid
         && linkedOrder.fulfillment == 'Delivery'
         && linkedOrder.deliverySlotId == slotId
+        && linkedReservation is map
+        && linkedReservation.orderId == orderId
         && linkedReservation.active == true
         && linkedReservation.slotId == slotId
         && linkedReservation.userId == request.auth.uid;
@@ -565,10 +544,7 @@ service cloud.firestore {
             'name', 'phone', 'address', 'landmark',
             'deliveryInstructions', 'updatedAt'
           ])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80
-        && validPhone(request.resource.data.phone)
+        && validProfileDetails(request.resource.data)
         && request.resource.data.role == resource.data.role
         && request.resource.data.email == resource.data.email
         && request.resource.data.keys().hasOnly([
@@ -580,14 +556,6 @@ service cloud.firestore {
           || request.resource.data.uid == resource.data.uid)
         && (!('createdAt' in resource.data)
           || request.resource.data.createdAt == resource.data.createdAt)
-        && (!('address' in request.resource.data)
-          || validAddress(request.resource.data.address))
-        && (!('landmark' in request.resource.data)
-          || (request.resource.data.landmark is string
-            && request.resource.data.landmark.size() <= 120))
-        && (!('deliveryInstructions' in request.resource.data)
-          || (request.resource.data.deliveryInstructions is string
-            && request.resource.data.deliveryInstructions.size() <= 240))
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
@@ -670,8 +638,8 @@ service cloud.firestore {
         && validSlot(request.resource.data)
         && request.resource.data.bookedCount == 0
         && request.resource.data.startsAt > request.time;
-      allow update: if validAdminSlotUpdate(slotId)
-        || validCustomerSlotIncrement(slotId);
+      allow update: if validCustomerSlotIncrement(slotId)
+        || validAdminSlotUpdate(slotId);
       allow delete: if false;
     }
 

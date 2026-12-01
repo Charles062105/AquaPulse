@@ -1,5 +1,8 @@
 # Customer guide
 
+For a screen-by-screen purpose and screenshot layout, see the
+[screen guide](screen-guide.md).
+
 ## Create an account and sign in
 
 1. Select **Create an account** from the login screen.
@@ -34,10 +37,10 @@ that becomes unavailable must be removed before checkout.
 
 1. Open the cart and select **Checkout**.
 2. Choose **Pickup** or **Delivery**.
-3. For delivery, choose a delivery area, enter your house number and street,
-   provide the recipient name and Philippine mobile number, then choose an
-   available future schedule. The current service area is Bucana, Davao City,
-   Davao Region, Mindanao.
+3. Enter a contact name and valid Philippine mobile number for either
+   fulfillment choice. For delivery, also choose a delivery area, enter your
+   house number and street, and choose an available future schedule. The
+   current service area is Bucana, Davao City, Davao Region, Mindanao.
 4. For each refill size, select how many matching containers you already have.
    If you need containers, checkout shows their one-time purchase charge and
    asks you to confirm before placing the order. You can go back and change

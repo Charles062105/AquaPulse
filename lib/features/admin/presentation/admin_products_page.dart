@@ -268,7 +268,7 @@ class _AdminProductsPageState extends State<AdminProductsPage> {
                                                     'Allow photo selection?',
                                                   ),
                                                   content: const Text(
-                                                    'Aquera will open the system photo picker. Only the image you choose will be uploaded to the product catalog.',
+                                                    'AQUÉRA will open the system photo picker. Only the image you choose will be uploaded to the product catalog.',
                                                   ),
                                                   actions: [
                                                     TextButton(

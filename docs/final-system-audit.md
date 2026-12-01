@@ -1,6 +1,6 @@
 # Final system audit
 
-**Assessment date:** 2026-11-25  
+**Assessment date:** 2026-11-30
 **Scope:** Current Aquera repository implementation and local verification.
 This is a release-readiness summary, not an independent penetration test or
 production Firebase assessment.
@@ -19,20 +19,25 @@ production Firebase assessment.
 
 The following checks passed:
 
-- `flutter analyze` — 2026-11-25
-- `flutter test` — 66 tests passed on 2026-11-25
-- Firestore emulator rules suite — 17 tests passed on 2026-11-25, including
+- `flutter analyze` — no issues found on 2026-11-30
+- `flutter test` — 90 tests passed on 2026-11-30
+- Firestore emulator rules suite — 22 tests passed on 2026-11-30, including
   the paid-order cancellation guard
 - Firestore staging deployment — rules compiled and rules/indexes deployed to
   staging project `aquera-d4fa5` on 2026-11-25 after explicit approval
-- `flutter build apk --debug` — succeeded on 2026-11-25
+- `flutter build apk --debug` — succeeded on 2026-11-30
 - `flutter build apk --release` — safely blocked on 2026-11-25 because no
   local release signing properties or keystore were provided
 - Refreshed `android/app/google-services.json` — verified project ID and
-  `com.example.aquera` Android OAuth client after registering debug SHA fingerprints
+  `com.example.aquera` Android OAuth client; the local debug SHA-1 matches its
+  single certificate hash. SHA-256 registration is not verifiable from that
+  downloaded file.
 
 Expected `PERMISSION_DENIED` log entries were produced by negative rules tests.
 Only staging was changed; no production rules or indexes were deployed.
+The 2026-11-30 checks ran against the current worktree, which contained
+pre-existing local modifications; no cleanup changes were included in that
+run.
 
 ## Not implemented or not verified
 
@@ -41,10 +46,12 @@ Only staging was changed; no production rules or indexes were deployed.
   refunds, and rider tracking are not implemented.
 - The Android application ID `com.example.aquera` matches the Firebase Android
   app configuration. The Android namespace and `MainActivity` package remain
-  `com.aquera`. Debug SHA-1/SHA-256 fingerprints are registered and the
-  refreshed config contains an Android OAuth client. Google provider
-  enablement is reported by the project owner but was not independently
-  verified; on-device sign-in and release fingerprints remain outstanding.
+  `com.aquera`. The matching Firebase client has an Android OAuth client entry
+  with one `certificate_hash`, matching the local debug SHA-1. The downloaded
+  JSON does not verify whether the debug SHA-256 is registered; confirm it
+  separately in Firebase Console. Google provider enablement is reported by the
+  project owner but was not independently verified; on-device sign-in and
+  release fingerprints remain outstanding.
 - Release signing is guarded and no longer falls back to the debug key, but
   the workspace has no `android/key.properties` or keystore, so the release
   bundle remains blocked. Staging rules/indexes were deployed; production

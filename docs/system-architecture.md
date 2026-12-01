@@ -8,12 +8,23 @@
 - `lib/features/<feature>/providers/` contains Provider state for each feature.
 - `lib/features/<feature>/presentation/` contains feature screens.
 
-`main.dart` initializes Firebase, optionally connects Auth and Firestore to
-emulators, and provides auth, catalog, cart, order, admin-order, and delivery
-slot state. The authentication provider observes Firebase Auth and loads the
-user's Firestore profile. The app gate selects sign-in, profile recovery,
-customer home, or the admin dashboard. Named routes guard signed-in and
-admin-only destinations.
+`main.dart` initializes Firebase before rendering the app. It uses
+`DefaultFirebaseOptions.currentPlatform` and creates the Auth and Firestore
+instances from the same Firebase app. The `AQUERA_USE_FIREBASE_EMULATORS`
+compile-time flag defaults to `false`. When enabled, startup uses a named
+`aquera-emulator` app with project ID `demo-aquera`, connects Auth to port
+`9099` and Firestore to port `8080`, and selects `10.0.2.2` for the Android
+emulator or `127.0.0.1` for other targets. The flag does not change the normal
+Firebase configuration when it is disabled.
+
+The root `MultiProvider` injects the app-bound Firebase services into
+`AuthProvider`, `ProductProvider`, `OrderProvider`, `AdminOrderProvider`, and
+`DeliverySlotProvider`. The cart uses an auth-dependent proxy provider and
+binds its in-memory state to the current user UID. `MyApp` then builds the
+Material application and route table. The authentication provider observes
+Firebase Auth and loads the user's Firestore profile. The app gate selects
+sign-in, profile recovery, customer home, or the admin dashboard. Named routes
+guard signed-in and admin-only destinations.
 
 ## Data flow
 
