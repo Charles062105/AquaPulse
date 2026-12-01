@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "318507834741",
+    "project_id": "aquapulse-39535",
+    "storage_bucket": "aquapulse-39535.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:318507834741:android:65bab9e55f6ab62567073c",
+        "android_client_info": {
+          "package_name": "com.example.aquapulse"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "318507834741-jcm6ksb1jtrlqcnp6piee1rehbn0ho5h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.aquapulse",
+            "certificate_hash": "cfd67a0018e8be06937cf0879b5a295e76e06422"
+          }
+        },
+        {
+          "client_id": "318507834741-5ub1snckkhd6f4306792fau85k1kltpd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDkPpAQbvs01rEDUxZIPZZwqbJ4UIoIlwU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "318507834741-5ub1snckkhd6f4306792fau85k1kltpd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

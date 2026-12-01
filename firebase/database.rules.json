@@ -1,0 +1,45 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "current": {
+      ".read": "auth != null",
+      ".write": "auth != null && (auth.token.device === true || auth.uid === 'esp32-aquapulse-device')"
+    },
+    "device": {
+      ".read": "auth != null",
+      ".write": "auth != null && (auth.token.device === true || auth.uid === 'esp32-aquapulse-device')"
+    },
+    "history": {
+      ".read": "auth != null",
+      ".write": "auth != null && (auth.token.device === true || auth.uid === 'esp32-aquapulse-device')",
+      ".indexOn": ["timestamp"]
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "email": {
+          ".validate": "newData.isString()"
+        },
+        "firstName": {
+          ".validate": "newData.isString()"
+        },
+        "lastName": {
+          ".validate": "newData.isString()"
+        }
+      }
+    },
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.device === true)",
+        ".indexOn": ["timestamp"],
+        "$notificationId": {
+          ".validate": "newData.hasChildren(['title', 'description', 'type', 'timestamp', 'isRead'])"
+        }
+      }
+    }
+  }
+}
+

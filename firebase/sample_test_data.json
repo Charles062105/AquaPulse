@@ -1,0 +1,90 @@
+{
+  "current": {
+    "lowSwitch": true,
+    "middleSwitch": true,
+    "highSwitch": false,
+    "waterLevel": "NORMAL",
+    "temperature": 26.4,
+    "temperatureStatus": "NORMAL",
+    "timestamp": 1796112000000
+  },
+  "device": {
+    "status": "ONLINE",
+    "lastSeen": 1796112000000
+  },
+  "history": {
+    "hist_001": {
+      "lowSwitch": false,
+      "middleSwitch": false,
+      "highSwitch": false,
+      "waterLevel": "LOW",
+      "temperature": 23.1,
+      "timestamp": 1796101200000
+    },
+    "hist_002": {
+      "lowSwitch": true,
+      "middleSwitch": false,
+      "highSwitch": false,
+      "waterLevel": "LOW-MODERATE",
+      "temperature": 24.5,
+      "timestamp": 1796104800000
+    },
+    "hist_003": {
+      "lowSwitch": true,
+      "middleSwitch": true,
+      "highSwitch": false,
+      "waterLevel": "NORMAL",
+      "temperature": 25.8,
+      "timestamp": 1796108400000
+    },
+    "hist_004": {
+      "lowSwitch": true,
+      "middleSwitch": true,
+      "highSwitch": true,
+      "waterLevel": "NEARLY FULL",
+      "temperature": 27.2,
+      "timestamp": 1796110200000
+    },
+    "hist_005": {
+      "lowSwitch": true,
+      "middleSwitch": true,
+      "highSwitch": false,
+      "waterLevel": "NORMAL",
+      "temperature": 26.4,
+      "timestamp": 1796112000000
+    }
+  },
+  "notifications": {
+    "REPLACE_WITH_USER_UID": {
+      "notif_001": {
+        "title": "Low Water Alert",
+        "description": "Tank water level is LOW (all three float switches are OFF).",
+        "type": "LOW_WATER",
+        "timestamp": 1796101200000,
+        "isRead": true
+      },
+      "notif_002": {
+        "title": "Tank Nearly Full",
+        "description": "Tank water level is NEARLY FULL (all float switches are ON).",
+        "type": "NEARLY_FULL",
+        "timestamp": 1796110200000,
+        "isRead": false
+      }
+    }
+  },
+  "users": {
+    "REPLACE_WITH_USER_UID": {
+      "firstName": "Juan",
+      "lastName": "Dela Cruz",
+      "email": "juan@example.com",
+      "notificationPreferences": {
+        "lowWater": true,
+        "nearlyFull": true,
+        "temperatureWarning": true,
+        "sensorError": true,
+        "deviceOffline": true
+      }
+    }
+  }
+}
+
