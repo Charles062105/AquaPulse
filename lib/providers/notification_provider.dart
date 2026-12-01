@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../models/app_notification.dart';
 import '../models/user_profile.dart';
 import '../services/database_service.dart';
@@ -43,11 +45,11 @@ class NotificationProvider extends ChangeNotifier {
     _uid = uid;
     _subscription?.cancel();
     _subscription = null;
+    _notifications = const [];
+    _isLoading = false;
+    _errorMessage = null;
 
     if (uid == null) {
-      _notifications = const [];
-      _isLoading = false;
-      _errorMessage = null;
       Future.microtask(() {
         if (_uid == null) notifyListeners();
       });
@@ -67,19 +69,21 @@ class NotificationProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    _subscription = _databaseService.watchNotifications(uid).listen(
-      (items) {
-        _notifications = items;
-        _isLoading = false;
-        _errorMessage = null;
-        notifyListeners();
-      },
-      onError: (Object error) {
-        _isLoading = false;
-        _errorMessage = ErrorMapper.mapDatabaseError(error);
-        notifyListeners();
-      },
-    );
+    _subscription = _databaseService
+        .watchNotifications(uid)
+        .listen(
+          (items) {
+            _notifications = items;
+            _isLoading = false;
+            _errorMessage = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            _isLoading = false;
+            _errorMessage = ErrorMapper.mapDatabaseError(error);
+            notifyListeners();
+          },
+        );
   }
 
   void refresh() {
@@ -137,8 +141,10 @@ class NotificationProvider extends ChangeNotifier {
     final uid = _uid;
     if (uid == null) return false;
 
-    final unreadIds =
-        _notifications.where((n) => !n.isRead).map((n) => n.id).toList();
+    final unreadIds = _notifications
+        .where((n) => !n.isRead)
+        .map((n) => n.id)
+        .toList();
     if (unreadIds.isEmpty) return true;
 
     try {
@@ -160,4 +166,3 @@ class NotificationProvider extends ChangeNotifier {
     super.dispose();
   }
 }
-

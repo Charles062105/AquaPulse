@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/history_record.dart';
 import '../services/database_service.dart';
 import '../utils/app_config.dart';
@@ -35,6 +36,7 @@ class HistoryProvider extends ChangeNotifier {
 
   Object? _cursorValue;
   String? _cursorKey;
+  int _requestGeneration = 0;
 
   bool get isLoading => _isLoading;
   bool get isLoadingMore => _isLoadingMore;
@@ -92,7 +94,10 @@ class HistoryProvider extends ChangeNotifier {
   void updateAuthUid(String? uid) {
     if (_uid == uid) return;
     _uid = uid;
+    _requestGeneration++;
     _records.clear();
+    _isLoading = false;
+    _isLoadingMore = false;
     _hasMore = false;
     _hasLoadedOnce = false;
     _errorMessage = null;
@@ -116,7 +121,9 @@ class HistoryProvider extends ChangeNotifier {
 
   Future<void> loadInitialHistory() async {
     if (_uid == null) return;
+    final generation = ++_requestGeneration;
     _isLoading = true;
+    _isLoadingMore = false;
     _errorMessage = null;
     notifyListeners();
 
@@ -124,6 +131,7 @@ class HistoryProvider extends ChangeNotifier {
       final page = await _databaseService.fetchHistoryPage(
         limit: AppConfig.historyPageSize,
       );
+      if (generation != _requestGeneration) return;
       _records
         ..clear()
         ..addAll(page.records);
@@ -132,10 +140,14 @@ class HistoryProvider extends ChangeNotifier {
       _cursorKey = page.nextCursorKey;
       _hasLoadedOnce = true;
     } catch (e) {
-      _errorMessage = ErrorMapper.mapDatabaseError(e);
+      if (generation == _requestGeneration) {
+        _errorMessage = ErrorMapper.mapDatabaseError(e);
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _requestGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -144,6 +156,7 @@ class HistoryProvider extends ChangeNotifier {
       return;
     }
 
+    final generation = _requestGeneration;
     _isLoadingMore = true;
     _errorMessage = null;
     notifyListeners();
@@ -154,6 +167,7 @@ class HistoryProvider extends ChangeNotifier {
         endBeforeValue: _cursorValue,
         endBeforeKey: _cursorKey,
       );
+      if (generation != _requestGeneration) return;
 
       final existingIds = _records.map((r) => r.id).toSet();
       for (final record in page.records) {
@@ -166,10 +180,14 @@ class HistoryProvider extends ChangeNotifier {
       _cursorValue = page.nextCursorValue;
       _cursorKey = page.nextCursorKey;
     } catch (e) {
-      _errorMessage = ErrorMapper.mapDatabaseError(e);
+      if (generation == _requestGeneration) {
+        _errorMessage = ErrorMapper.mapDatabaseError(e);
+      }
     } finally {
-      _isLoadingMore = false;
-      notifyListeners();
+      if (generation == _requestGeneration) {
+        _isLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -192,4 +210,3 @@ class HistoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-

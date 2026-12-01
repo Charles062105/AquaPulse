@@ -1,17 +1,26 @@
-# aquapulse
+# AquaPulse
 
-A new Flutter project.
+## Run the Android app
 
-## Getting Started
+```powershell
+flutter pub get
+flutter run
+```
 
-This project is a starting point for a Flutter application.
+The Android Firebase options, including the Realtime Database URL, are in
+`lib/firebase_options.dart`. The app reads profile data from
+`/users/{Firebase Auth UID}` and requires the user to be signed in.
 
-A few resources to get you started if this is your first Flutter project:
+## Deploy Realtime Database rules
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The rules file is connected in `firebase.json`. To deploy it to the configured
+Firebase project, sign in to Firebase CLI and run:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+firebase deploy --only database --project aquapulse-39535
+```
+
+The rules allow each authenticated user to read and update only their own
+`/users/{uid}` profile. Sensor data under `/current`, `/device`, and `/history`
+is readable by authenticated users and writable only by the configured device
+identity.

@@ -1,9 +1,12 @@
 import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
 import '../models/user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
+import '../utils/app_config.dart';
 import '../utils/error_mapper.dart';
 
 /// Manages Firebase authentication state and the authenticated user's profile.
@@ -11,18 +14,23 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({
     required this._authService,
     required this._databaseService,
+    this._profileLoadTimeout = AppConfig.connectionCheckTimeout,
   }) {
     _listenToAuthChanges();
   }
 
   final AuthService _authService;
   final DatabaseService _databaseService;
+  final Duration _profileLoadTimeout;
 
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<UserProfile?>? _profileSubscription;
+  Timer? _profileLoadTimer;
+  int _profileRequestId = 0;
 
   User? _firebaseUser;
   UserProfile? _userProfile;
+  String? _profileUid;
   bool _isAuthBusy = false;
   bool _isProfileLoading = false;
   String? _errorMessage;
@@ -48,9 +56,12 @@ class AuthProvider extends ChangeNotifier {
     _authSubscription = _authService.authStateChanges.listen((user) {
       _firebaseUser = user;
       if (user == null) {
+        _profileRequestId++;
+        _cancelProfileLoadTimer();
         _profileSubscription?.cancel();
         _profileSubscription = null;
         _userProfile = null;
+        _profileUid = null;
         _isProfileLoading = false;
         _profileError = null;
         notifyListeners();
@@ -62,24 +73,65 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _subscribeToUserProfile(String uid) {
+    _profileRequestId++;
+    final requestId = _profileRequestId;
+    if (_profileUid != uid) {
+      _userProfile = null;
+      _profileUid = uid;
+    }
     _profileSubscription?.cancel();
+    _profileSubscription = null;
+    _cancelProfileLoadTimer();
     _isProfileLoading = true;
     _profileError = null;
     notifyListeners();
 
-    _profileSubscription = _databaseService.watchUserProfile(uid).listen(
-      (profile) {
-        _userProfile = profile;
-        _isProfileLoading = false;
-        _profileError = null;
-        notifyListeners();
-      },
-      onError: (Object error) {
-        _isProfileLoading = false;
-        _profileError = ErrorMapper.mapDatabaseError(error);
-        notifyListeners();
-      },
-    );
+    _profileLoadTimer = Timer(_profileLoadTimeout, () {
+      if (requestId != _profileRequestId || !_isProfileLoading) return;
+      _isProfileLoading = false;
+      _profileError = 'Timed out waiting for your Firebase profile. Check your connection, Realtime Database URL, and /users access rules, then retry.';
+      notifyListeners();
+    });
+
+    try {
+      _profileSubscription = _databaseService
+          .watchUserProfile(uid)
+          .listen(
+            (profile) {
+              if (requestId != _profileRequestId) return;
+              _cancelProfileLoadTimer();
+              _userProfile = profile;
+              _isProfileLoading = false;
+              _profileError = null;
+              notifyListeners();
+            },
+            onError: (Object error) {
+              if (requestId != _profileRequestId) return;
+              _cancelProfileLoadTimer();
+              _isProfileLoading = false;
+              _profileError = ErrorMapper.mapDatabaseError(error);
+              notifyListeners();
+            },
+            onDone: () {
+              if (requestId != _profileRequestId || !_isProfileLoading) return;
+              _cancelProfileLoadTimer();
+              _isProfileLoading = false;
+              _profileError = 'The Firebase profile listener closed before returning data. Retry to reconnect.';
+              notifyListeners();
+            },
+          );
+    } catch (error) {
+      if (requestId != _profileRequestId) return;
+      _cancelProfileLoadTimer();
+      _isProfileLoading = false;
+      _profileError = ErrorMapper.mapDatabaseError(error);
+      notifyListeners();
+    }
+  }
+
+  void _cancelProfileLoadTimer() {
+    _profileLoadTimer?.cancel();
+    _profileLoadTimer = null;
   }
 
   void refreshProfileSubscription() {
@@ -96,10 +148,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> signIn({required String email, required String password}) async {
     _isAuthBusy = true;
     _errorMessage = null;
     notifyListeners();
@@ -306,21 +355,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<bool> signOut() async {
     _errorMessage = null;
     try {
       await _authService.signOut();
+      return true;
     } catch (e) {
       _errorMessage = ErrorMapper.mapAuthError(e);
       notifyListeners();
+      return false;
     }
   }
 
   @override
   void dispose() {
+    _profileRequestId++;
+    _cancelProfileLoadTimer();
     _authSubscription?.cancel();
     _profileSubscription?.cancel();
     super.dispose();
   }
 }
-

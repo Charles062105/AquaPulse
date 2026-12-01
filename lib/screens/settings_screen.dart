@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
 import '../providers/monitoring_provider.dart';
@@ -7,7 +8,6 @@ import '../utils/app_config.dart';
 import '../utils/app_theme.dart';
 import '../utils/sensor_rules.dart';
 import '../utils/validators.dart';
-import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 
 /// Screen 9: Settings Screen for profile editing, device info, notification
@@ -23,9 +23,7 @@ class SettingsScreen extends StatelessWidget {
     final firstController = TextEditingController(
       text: profile?.firstName ?? '',
     );
-    final lastController = TextEditingController(
-      text: profile?.lastName ?? '',
-    );
+    final lastController = TextEditingController(text: profile?.lastName ?? '');
     final formKey = GlobalKey<FormState>();
     bool isSaving = false;
 
@@ -54,9 +52,7 @@ class SettingsScreen extends StatelessWidget {
                       controller: lastController,
                       textCapitalization: TextCapitalization.words,
                       validator: (v) => Validators.name(v, 'Last Name'),
-                      decoration: const InputDecoration(
-                        labelText: 'Last Name',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Last Name'),
                     ),
                   ],
                 ),
@@ -147,7 +143,18 @@ class SettingsScreen extends StatelessWidget {
     );
 
     if (shouldSignOut == true) {
-      await authProvider.signOut();
+      final signedOut = await authProvider.signOut();
+      if (!signedOut && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              authProvider.errorMessage ??
+                  'Could not log out. Please try again.',
+            ),
+            backgroundColor: AppTheme.errorRed,
+          ),
+        );
+      }
     }
   }
 
@@ -175,30 +182,12 @@ class SettingsScreen extends StatelessWidget {
     final authProvider = context.watch<AuthProvider>();
     final monitoring = context.watch<MonitoringProvider>();
 
-    if (authProvider.isProfileLoading && authProvider.userProfile == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
-        body: const LoadingStateView(message: 'Loading user settings...'),
-      );
-    }
-
-    if (authProvider.profileError != null && authProvider.userProfile == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
-        body: ErrorStateView(
-          message: authProvider.profileError!,
-          onRetry: authProvider.refreshProfileSubscription,
-        ),
-      );
-    }
-
     final profile = authProvider.userProfile;
     final firebaseUser = authProvider.firebaseUser;
     final prefs = authProvider.notificationPreferences;
-    final displayEmail =
-        (profile?.email.isNotEmpty ?? false)
-            ? profile!.email
-            : (firebaseUser?.email ?? 'No email');
+    final displayEmail = (profile?.email.isNotEmpty ?? false)
+        ? profile!.email
+        : (firebaseUser?.email ?? 'No email');
     final displayFirstName = profile?.firstName ?? '';
     final displayLastName = profile?.lastName ?? '';
     final displayName = (displayFirstName.isEmpty && displayLastName.isEmpty)
@@ -206,10 +195,57 @@ class SettingsScreen extends StatelessWidget {
         : '$displayFirstName $displayLastName'.trim();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        title: const Text('Settings'),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            onPressed: () => _confirmLogout(context, authProvider),
+            icon: const Icon(Icons.logout),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (authProvider.profileError != null &&
+              authProvider.userProfile == null) ...[
+            AlertBanner(
+              title: 'Profile Data Unavailable',
+              message: authProvider.profileError!,
+              color: AppTheme.errorRed,
+              icon: Icons.error_outline,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: authProvider.refreshProfileSubscription,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry profile load'),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else if (authProvider.isProfileLoading &&
+              authProvider.userProfile == null) ...[
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Loading profile details...')),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -221,7 +257,11 @@ class SettingsScreen extends StatelessWidget {
                       const CircleAvatar(
                         radius: 26,
                         backgroundColor: AppTheme.primaryBlue,
-                        child: Icon(Icons.person, color: Colors.white, size: 28),
+                        child: Icon(
+                          Icons.person,
+                          color: Colors.white,
+                          size: 28,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -257,7 +297,9 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (profile == null) ...[
+                  if (profile == null &&
+                      !authProvider.isProfileLoading &&
+                      authProvider.profileError == null) ...[
                     const SizedBox(height: 10),
                     const Text(
                       'No profile record found under /users/{uid}. Tap the edit icon to complete your profile.',
@@ -305,7 +347,9 @@ class SettingsScreen extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Nearly Full Alerts'),
-                    subtitle: const Text('Notify when tank reaches NEARLY FULL'),
+                    subtitle: const Text(
+                      'Notify when tank reaches NEARLY FULL',
+                    ),
                     value: prefs.nearlyFull,
                     onChanged: (val) => _updatePreference(
                       context,
@@ -316,7 +360,9 @@ class SettingsScreen extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Temperature Warnings'),
-                    subtitle: const Text('Notify when below 20°C or above 35°C'),
+                    subtitle: const Text(
+                      'Notify when below 20°C or above 35°C',
+                    ),
                     value: prefs.temperatureWarning,
                     onChanged: (val) => _updatePreference(
                       context,
@@ -452,4 +498,3 @@ class _SettingsInfoRow extends StatelessWidget {
     );
   }
 }
-

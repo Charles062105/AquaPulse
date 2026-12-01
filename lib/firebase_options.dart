@@ -57,6 +57,8 @@ class DefaultFirebaseOptions {
     appId: '1:318507834741:android:65bab9e55f6ab62567073c',
     messagingSenderId: '318507834741',
     projectId: 'aquapulse-39535',
+    databaseURL:
+        'https://aquapulse-39535-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'aquapulse-39535.firebasestorage.app',
   );
 }

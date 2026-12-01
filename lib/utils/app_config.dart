@@ -18,6 +18,7 @@ class AppConfig {
   static const Duration staleDataTimeout = Duration(seconds: 60);
   static const Duration connectivityCheckInterval = Duration(seconds: 5);
   static const Duration connectionCheckTimeout = Duration(seconds: 10);
+  static const Duration databaseRequestTimeout = Duration(seconds: 15);
 
   // Firebase Realtime Database root paths
   static const String currentPath = 'current';
