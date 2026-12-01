@@ -17,6 +17,7 @@ class AppConfig {
   static const Duration heartbeatTimeout = Duration(seconds: 30);
   static const Duration staleDataTimeout = Duration(seconds: 60);
   static const Duration connectivityCheckInterval = Duration(seconds: 5);
+  static const Duration connectionCheckTimeout = Duration(seconds: 10);
 
   // Firebase Realtime Database root paths
   static const String currentPath = 'current';
@@ -52,4 +53,3 @@ class AppConfig {
   // Password policy
   static const int minPasswordLength = 8;
 }
-

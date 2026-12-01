@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_database/firebase_database.dart';
 import '../models/app_notification.dart';
 import '../models/device_status.dart';
@@ -38,6 +40,30 @@ class DatabaseService {
   DatabaseReference get _deviceRef => _database.ref(AppConfig.devicePath);
   DatabaseReference get _historyRef => _database.ref(AppConfig.historyPath);
 
+  /// Waits for RTDB's connection monitor to confirm a live server connection.
+  Future<bool> checkFirebaseConnectivity({
+    Duration timeout = AppConfig.connectionCheckTimeout,
+  }) async {
+    try {
+      return await _database
+          .ref('.info/connected')
+          .onValue
+          .map((event) => event.snapshot.value == true)
+          .firstWhere((isConnected) => isConnected)
+          .timeout(timeout);
+    } on TimeoutException {
+      return false;
+    }
+  }
+
+  /// Real-time RTDB connection state, independent of ESP32 availability.
+  Stream<bool> watchFirebaseConnectivity() {
+    return _database
+        .ref('.info/connected')
+        .onValue
+        .map((event) => event.snapshot.value == true);
+  }
+
   /// Real-time stream of `/current`.
   Stream<SensorReading?> watchCurrentSensor() {
     return _currentRef.onValue.map((event) {
@@ -49,6 +75,13 @@ class DatabaseService {
     });
   }
 
+  /// Fetches the latest `/current` value for an explicit connection check.
+  Future<SensorReading?> fetchCurrentSensorOnce() async {
+    final snapshot = await _currentRef.get();
+    final map = SensorRules.asStringMap(snapshot.value);
+    return map == null ? null : SensorReading.fromMap(map);
+  }
+
   /// Real-time stream of `/device`.
   Stream<DeviceStatus?> watchDeviceStatus() {
     return _deviceRef.onValue.map((event) {
@@ -58,6 +91,13 @@ class DatabaseService {
       if (map == null) return null;
       return DeviceStatus.fromMap(map);
     });
+  }
+
+  /// Fetches the latest `/device` value for an explicit connection check.
+  Future<DeviceStatus?> fetchDeviceStatusOnce() async {
+    final snapshot = await _deviceRef.get();
+    final map = SensorRules.asStringMap(snapshot.value);
+    return map == null ? null : DeviceStatus.fromMap(map);
   }
 
   /// Real-time stream of recent `/history` records for charts and recent activity.
@@ -270,4 +310,3 @@ class _RawHistoryEntry {
   final Object? rawTimestamp;
   final HistoryRecord record;
 }
-

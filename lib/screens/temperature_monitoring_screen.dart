@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/monitoring_provider.dart';
 import '../utils/app_theme.dart';
 import '../utils/sensor_rules.dart';
+import '../widgets/device_connection_panel.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/temperature_chart.dart';
@@ -18,7 +19,15 @@ class TemperatureMonitoringScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Temperature Monitoring')),
-      body: _buildBody(context, monitoring),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: DeviceConnectionPanel(),
+          ),
+          Expanded(child: _buildBody(context, monitoring)),
+        ],
+      ),
     );
   }
 
@@ -29,35 +38,37 @@ class TemperatureMonitoringScreen extends StatelessWidget {
       );
     }
 
-    if (monitoring.currentError != null && monitoring.currentReading == null) {
-      return ErrorStateView(
-        message: monitoring.currentError!,
-        onRetry: monitoring.refreshMonitoring,
-      );
-    }
-
     final reading = monitoring.currentReading;
-    if (reading == null) {
-      return EmptyStateView(
-        icon: Icons.thermostat_outlined,
-        title: 'No Temperature Data',
-        message:
-            'No temperature readings are currently available under /current in Firebase.',
-        actionLabel: 'Refresh',
-        onAction: monitoring.refreshMonitoring,
-      );
-    }
-
-    final category = reading.temperatureCategory;
-    final isAvailable = reading.isTemperatureAvailable;
-    final isStale = monitoring.isSensorDataStale;
+    final category =
+        reading?.temperatureCategory ?? TemperatureCategory.sensorUnavailable;
+    final isAvailable = reading?.isTemperatureAvailable ?? false;
+    final isStale = reading != null && monitoring.isSensorDataStale;
 
     return RefreshIndicator(
       onRefresh: () async => monitoring.refreshMonitoring(),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!isAvailable) ...[
+          if (monitoring.currentError != null) ...[
+            AlertBanner(
+              title: 'Unable to Load Temperature Data',
+              message: monitoring.currentError!,
+              color: AppTheme.errorRed,
+              icon: Icons.error_outline,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (reading == null && monitoring.currentError == null) ...[
+            const AlertBanner(
+              title: 'No Temperature Data',
+              message:
+                  'No current DS18B20 reading is available under /current in Firebase.',
+              color: AppTheme.textMutedGray,
+              icon: Icons.thermostat_outlined,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (reading != null && !isAvailable) ...[
             const AlertBanner(
               title: 'SENSOR UNAVAILABLE',
               message:
@@ -90,19 +101,17 @@ class TemperatureMonitoringScreen extends StatelessWidget {
                         'DS18B20 Sensor',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      StatusBadge(
-                        label: isAvailable
-                            ? 'SENSOR AVAILABLE'
-                            : 'SENSOR UNAVAILABLE',
-                        color: isAvailable
-                            ? AppTheme.successGreen
-                            : AppTheme.errorRed,
-                      ),
+                      StatusBadge(label: category.label, color: category.color),
                     ],
                   ),
                   const SizedBox(height: 18),
+                  Text(
+                    category.description,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
                   ThermometerVisual(
-                    temperature: reading.temperature,
+                    temperature: reading?.temperature,
                     category: category,
                   ),
                   const SizedBox(height: 16),
@@ -119,7 +128,9 @@ class TemperatureMonitoringScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        SensorRules.formatTimestamp(reading.timestamp),
+                        reading?.timestamp == null
+                            ? 'No current sensor timestamp'
+                            : SensorRules.formatTimestamp(reading!.timestamp),
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
@@ -181,4 +192,3 @@ class TemperatureMonitoringScreen extends StatelessWidget {
     );
   }
 }
-

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/monitoring_provider.dart';
 import '../utils/app_theme.dart';
 import '../utils/sensor_rules.dart';
+import '../widgets/device_connection_panel.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/water_tank_visual.dart';
@@ -18,7 +19,15 @@ class WaterMonitoringScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Water-Level Monitoring')),
-      body: _buildBody(context, monitoring),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: DeviceConnectionPanel(),
+          ),
+          Expanded(child: _buildBody(context, monitoring)),
+        ],
+      ),
     );
   }
 
@@ -228,4 +237,3 @@ class _SwitchDetailRow extends StatelessWidget {
     );
   }
 }
-

@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../models/app_notification.dart';
 import '../models/device_status.dart';
 import '../models/history_record.dart';
@@ -37,6 +39,7 @@ class MonitoringProvider extends ChangeNotifier {
 
   StreamSubscription<SensorReading?>? _currentSubscription;
   StreamSubscription<DeviceStatus?>? _deviceSubscription;
+  StreamSubscription<bool>? _firebaseConnectionSubscription;
   StreamSubscription<List<HistoryRecord>>? _recentHistorySubscription;
   Timer? _heartbeatTimer;
 
@@ -52,10 +55,17 @@ class MonitoringProvider extends ChangeNotifier {
   bool _isDeviceLoading = false;
   bool _isHistoryLoading = false;
   bool _hasEvaluatedDeviceOnce = false;
+  bool _hasRequestedConnectionCheck = false;
+  bool _isCheckingConnection = false;
+  bool? _firebaseConnected;
+  Future<void>? _connectionAttempt;
+  int _connectionGeneration = 0;
+  bool _isDisposed = false;
 
   String? _currentError;
   String? _deviceError;
   String? _historyError;
+  String? _connectionError;
 
   // Baseline condition tracking for transition-only notifications
   bool _hasWaterBaseline = false;
@@ -80,6 +90,39 @@ class MonitoringProvider extends ChangeNotifier {
   String? get deviceError => _deviceError;
   String? get historyError => _historyError;
   String? get combinedError => _currentError ?? _deviceError;
+  bool get isCheckingConnection => _isCheckingConnection;
+
+  ConnectionCheckState get connectionCheckState {
+    if (_isCheckingConnection) return ConnectionCheckState.connecting;
+    if (!_hasRequestedConnectionCheck) {
+      return ConnectionCheckState.disconnected;
+    }
+    if (_firebaseConnected != true ||
+        _connectionError != null ||
+        _deviceError != null) {
+      return ConnectionCheckState.connectionFailed;
+    }
+    return _deviceStatus?.isOnline() == true
+        ? ConnectionCheckState.connected
+        : ConnectionCheckState.deviceOffline;
+  }
+
+  String get connectionMessage {
+    switch (connectionCheckState) {
+      case ConnectionCheckState.disconnected:
+        return 'Device has not been checked yet. Tap Connect Device to check Firebase and the ESP32.';
+      case ConnectionCheckState.connecting:
+        return 'Connecting to Firebase and checking the ESP32 heartbeat...';
+      case ConnectionCheckState.connected:
+        return 'Firebase is reachable and the ESP32 status and heartbeat are current.';
+      case ConnectionCheckState.connectionFailed:
+        return _connectionError ??
+            _deviceError ??
+            'Unable to reach Firebase. Check your internet connection and try again.';
+      case ConnectionCheckState.deviceOffline:
+        return 'Firebase is reachable, but the ESP32 is offline or its heartbeat is missing or stale.';
+    }
+  }
 
   DeviceConnectionState get connectionState {
     if (_deviceStatus == null) {
@@ -124,6 +167,7 @@ class MonitoringProvider extends ChangeNotifier {
   }
 
   void _resetState() {
+    _connectionGeneration++;
     _currentReading = null;
     _deviceStatus = null;
     _recentHistory = const [];
@@ -132,9 +176,14 @@ class MonitoringProvider extends ChangeNotifier {
     _isDeviceLoading = false;
     _isHistoryLoading = false;
     _hasEvaluatedDeviceOnce = false;
+    _hasRequestedConnectionCheck = false;
+    _isCheckingConnection = false;
+    _firebaseConnected = null;
+    _connectionAttempt = null;
     _currentError = null;
     _deviceError = null;
     _historyError = null;
+    _connectionError = null;
     _hasWaterBaseline = false;
     _hasTempBaseline = false;
     _hasDeviceBaseline = false;
@@ -169,12 +218,29 @@ class MonitoringProvider extends ChangeNotifier {
       },
     );
 
+    _firebaseConnectionSubscription = _databaseService
+        .watchFirebaseConnectivity()
+        .listen(
+          (isConnected) {
+            _firebaseConnected = isConnected;
+            if (isConnected) {
+              _connectionError = null;
+            }
+            notifyListeners();
+          },
+          onError: (Object error) {
+            _connectionError = ErrorMapper.mapDatabaseError(error);
+            notifyListeners();
+          },
+        );
+
     _deviceSubscription = _databaseService.watchDeviceStatus().listen(
       (status) {
         _deviceStatus = status;
         _isDeviceLoading = false;
         _hasEvaluatedDeviceOnce = true;
         _deviceError = null;
+        _connectionError = null;
         _evaluateDeviceTransition();
         notifyListeners();
       },
@@ -189,28 +255,78 @@ class MonitoringProvider extends ChangeNotifier {
     _recentHistorySubscription = _databaseService
         .watchRecentHistory(limit: AppConfig.chartHistoryLimit)
         .listen(
-      (records) {
-        _recentHistory = records;
-        _isHistoryLoading = false;
-        _historyError = null;
-        notifyListeners();
-      },
-      onError: (Object error) {
-        _isHistoryLoading = false;
-        _historyError = ErrorMapper.mapDatabaseError(error);
-        notifyListeners();
-      },
-    );
+          (records) {
+            _recentHistory = records;
+            _isHistoryLoading = false;
+            _historyError = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            _isHistoryLoading = false;
+            _historyError = ErrorMapper.mapDatabaseError(error);
+            notifyListeners();
+          },
+        );
 
     _heartbeatTimer?.cancel();
-    _heartbeatTimer = Timer.periodic(
-      AppConfig.connectivityCheckInterval,
-      (_) {
-        if (!_hasEvaluatedDeviceOnce) return;
-        _evaluateDeviceTransition();
+    _heartbeatTimer = Timer.periodic(AppConfig.connectivityCheckInterval, (_) {
+      if (!_hasEvaluatedDeviceOnce) return;
+      _evaluateDeviceTransition();
+      notifyListeners();
+    });
+  }
+
+  /// Checks RTDB reachability, then verifies the ESP32 status and fresh heartbeat.
+  ///
+  /// Simultaneous taps share one in-flight check; a later tap retries it.
+  Future<void> connectDevice() {
+    final runningAttempt = _connectionAttempt;
+    if (runningAttempt != null) return runningAttempt;
+
+    _hasRequestedConnectionCheck = true;
+    _isCheckingConnection = true;
+    _connectionError = null;
+    notifyListeners();
+
+    final generation = _connectionGeneration;
+    final attempt = _runConnectionCheck(generation);
+    _connectionAttempt = attempt;
+    return attempt;
+  }
+
+  Future<void> _runConnectionCheck(int generation) async {
+    try {
+      final isReachable = await _databaseService.checkFirebaseConnectivity();
+      if (generation != _connectionGeneration || _isDisposed) return;
+      _firebaseConnected = isReachable;
+      if (!isReachable) return;
+
+      final status = await _databaseService.fetchDeviceStatusOnce();
+      if (generation != _connectionGeneration || _isDisposed) return;
+      final reading = await _databaseService.fetchCurrentSensorOnce();
+      if (generation != _connectionGeneration || _isDisposed) return;
+      _deviceStatus = status;
+      _currentReading = reading;
+      _hasEvaluatedDeviceOnce = true;
+      _isDeviceLoading = false;
+      _isCurrentLoading = false;
+      _deviceError = null;
+      _currentError = null;
+      if (reading != null) {
+        _evaluateSensorTransitions(reading);
+      }
+      _evaluateDeviceTransition();
+    } catch (error) {
+      if (generation == _connectionGeneration && !_isDisposed) {
+        _connectionError = ErrorMapper.mapDatabaseError(error);
+      }
+    } finally {
+      if (generation == _connectionGeneration && !_isDisposed) {
+        _isCheckingConnection = false;
+        _connectionAttempt = null;
         notifyListeners();
-      },
-    );
+      }
+    }
   }
 
   void refreshMonitoring() {
@@ -230,7 +346,8 @@ class MonitoringProvider extends ChangeNotifier {
       _recordSessionEvent(
         title: 'Water Level: ${waterCategory.label}',
         subtitle: waterCategory.description,
-        isAlert: waterCategory == WaterLevelCategory.low ||
+        isAlert:
+            waterCategory == WaterLevelCategory.low ||
             waterCategory == WaterLevelCategory.nearlyFull ||
             waterCategory == WaterLevelCategory.sensorError,
       );
@@ -303,8 +420,7 @@ class MonitoringProvider extends ChangeNotifier {
           _notificationProvider?.notifyConditionChange(
             type: NotificationType.sensorError,
             title: 'Temperature Sensor Unavailable',
-            description:
-                'DS18B20 temperature reading is missing or invalid.',
+            description: 'DS18B20 temperature reading is missing or invalid.',
           );
           break;
         case TemperatureCategory.normal:
@@ -368,6 +484,8 @@ class MonitoringProvider extends ChangeNotifier {
     _currentSubscription = null;
     _deviceSubscription?.cancel();
     _deviceSubscription = null;
+    _firebaseConnectionSubscription?.cancel();
+    _firebaseConnectionSubscription = null;
     _recentHistorySubscription?.cancel();
     _recentHistorySubscription = null;
     _heartbeatTimer?.cancel();
@@ -376,8 +494,9 @@ class MonitoringProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _connectionGeneration++;
     _cancelAllSubscriptions();
     super.dispose();
   }
 }
-

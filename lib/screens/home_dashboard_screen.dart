@@ -5,6 +5,7 @@ import '../providers/notification_provider.dart';
 import '../utils/app_config.dart';
 import '../utils/app_theme.dart';
 import '../utils/sensor_rules.dart';
+import '../widgets/device_connection_panel.dart';
 import '../widgets/state_views.dart';
 import '../widgets/status_badge.dart';
 import 'notifications_screen.dart';
@@ -52,6 +53,28 @@ class HomeDashboardScreen extends StatelessWidget {
   }
 
   Widget _buildBody(
+    BuildContext context,
+    MonitoringProvider monitoring,
+    NotificationProvider notificationProvider,
+  ) {
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: DeviceConnectionPanel(),
+        ),
+        Expanded(
+          child: _buildDashboardContent(
+            context,
+            monitoring,
+            notificationProvider,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDashboardContent(
     BuildContext context,
     MonitoringProvider monitoring,
     NotificationProvider notificationProvider,
@@ -675,4 +698,3 @@ class _DashboardEvent {
   final DateTime time;
   final bool isAlert;
 }
-

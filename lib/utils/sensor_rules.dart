@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import 'app_config.dart';
 import 'app_theme.dart';
 
@@ -102,6 +103,33 @@ enum DeviceConnectionState {
   }
 }
 
+/// User-facing result of an explicit Firebase and ESP32 connection check.
+enum ConnectionCheckState {
+  disconnected('DISCONNECTED'),
+  connecting('CONNECTING'),
+  connected('CONNECTED'),
+  connectionFailed('CONNECTION_FAILED'),
+  deviceOffline('DEVICE_OFFLINE');
+
+  const ConnectionCheckState(this.label);
+
+  final String label;
+
+  Color get color {
+    switch (this) {
+      case ConnectionCheckState.disconnected:
+        return AppTheme.textMutedGray;
+      case ConnectionCheckState.deviceOffline:
+      case ConnectionCheckState.connectionFailed:
+        return AppTheme.errorRed;
+      case ConnectionCheckState.connecting:
+        return AppTheme.warningOrange;
+      case ConnectionCheckState.connected:
+        return AppTheme.successGreen;
+    }
+  }
+}
+
 /// Centralized business rules and safe parsing utilities for sensor telemetry.
 class SensorRules {
   SensorRules._();
@@ -179,7 +207,7 @@ class SensorRules {
     final current = now ?? DateTime.now();
     final elapsed = current.difference(lastSeen);
 
-    if (elapsed <= AppConfig.heartbeatTimeout) {
+    if (!elapsed.isNegative && elapsed <= AppConfig.heartbeatTimeout) {
       return DeviceConnectionState.online;
     }
     return DeviceConnectionState.offline;
@@ -286,4 +314,3 @@ class SensorRules {
     return '${diff.inDays}d ago';
   }
 }
-
