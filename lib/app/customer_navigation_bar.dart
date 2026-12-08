@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../features/cart/providers/cart_provider.dart';
-import 'routes.dart';
+import 'package:aquera/app/app_widgets.dart';
+import 'package:aquera/app/routes.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
 
 class CustomerNavigationBar extends StatelessWidget {
   final int selectedIndex;
@@ -22,15 +23,12 @@ class CustomerNavigationBar extends StatelessWidget {
     final cartCount = context.watch<CartProvider>().distinctProductCount;
     return NavigationBar(
       selectedIndex: selectedIndex,
-      onDestinationSelected: (index) {
-        if (index == selectedIndex) return;
-        if (index == 0) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-          return;
-        }
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil(_routes[index], (route) => route.isFirst);
-      },
+      onDestinationSelected: (index) => navigateTopLevelDestination(
+        context,
+        routes: _routes,
+        index: index,
+        selectedIndex: selectedIndex,
+      ),
       destinations: [
         const NavigationDestination(
           icon: Icon(Icons.home_outlined),

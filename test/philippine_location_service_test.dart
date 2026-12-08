@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:aquera/services/philippine_location_service.dart';
+import 'package:aquera/core/services/philippine_location_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

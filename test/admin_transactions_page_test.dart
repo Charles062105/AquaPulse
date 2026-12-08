@@ -1,18 +1,57 @@
-import 'package:aquera/features/admin/presentation/admin_transactions_page.dart';
-import 'package:aquera/features/admin/providers/admin_order_provider.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/models/cash_payment_audit.dart';
-import 'package:aquera/models/order.dart';
-import 'package:aquera/services/admin_order_service.dart';
-import 'package:aquera/services/users_service.dart';
-import 'package:flutter/material.dart';
+import 'package:aquera/features/admin/admin_orders_page.dart';
+import 'package:aquera/features/admin/admin_transactions_page.dart';
+import 'package:aquera/features/admin/admin_order_badge.dart';
+import 'package:aquera/features/admin/admin_order_provider.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/models/cash_payment_audit.dart';
+import 'package:aquera/core/models/order.dart';
+import 'package:aquera/core/services/admin_order_service.dart';
+import 'package:aquera/core/services/users_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('admin orders show colored fulfillment and status badges', (
+    tester,
+  ) async {
+    final provider = AdminOrderProvider(
+      service: _FakeAdminOrderService([
+        _order(
+          id: 'pickup-ready',
+          status: 'Ready for Pickup',
+          paymentStatus: 'Unpaid',
+          total: 25,
+          fulfillment: 'Pickup',
+        ),
+      ]),
+      usersService: _FakeUsersGateway(),
+    );
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: const MaterialApp(home: AdminOrdersPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('Ready for Pickup'), findsOneWidget);
+  });
+
   testWidgets(
     'transaction records filter payments and count only delivered paid sales',
     (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
       final provider = AdminOrderProvider(
         service: _FakeAdminOrderService([
           _order(
@@ -48,6 +87,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
       expect(find.text('Recognized sales'), findsOneWidget);
       expect(
@@ -58,7 +98,20 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('delivered-paid'), findsOneWidget);
-      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      expect(find.text('Delivery'), findsOneWidget);
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AdminOrderBadge),
+          matching: find.text('Paid'),
+        ),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.text('in-transit-paid'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       expect(find.text('in-transit-paid'), findsOneWidget);
 
@@ -68,6 +121,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Unpaid').last);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
       expect(find.text('delivered-unpaid'), findsOneWidget);
       expect(find.text('delivered-paid'), findsNothing);
@@ -119,11 +173,12 @@ Order _order({
   required double total,
   double paidAmount = 0,
   String lastPaymentActionId = '',
+  String fulfillment = 'Delivery',
 }) => Order(
   id: id,
   userId: 'customer-1',
   items: const [],
-  fulfillment: 'Delivery',
+  fulfillment: fulfillment,
   fee: 0,
   total: total,
   paymentMethod: Order.cashOnDelivery,

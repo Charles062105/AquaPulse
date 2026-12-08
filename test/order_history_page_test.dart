@@ -1,14 +1,14 @@
 import 'package:aquera/app/routes.dart';
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/features/cart/providers/cart_provider.dart';
-import 'package:aquera/features/orders/presentation/order_detail_page.dart';
-import 'package:aquera/features/orders/presentation/order_history_page.dart';
-import 'package:aquera/features/orders/providers/order_provider.dart';
-import 'package:aquera/models/order.dart';
-import 'package:aquera/services/firestore_order_service.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
+import 'package:aquera/features/orders/order_detail_page.dart';
+import 'package:aquera/features/orders/order_history_page.dart';
+import 'package:aquera/features/orders/order_provider.dart';
+import 'package:aquera/core/models/order.dart';
+import 'package:aquera/core/services/firestore_order_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +16,13 @@ void main() {
   testWidgets('customer can open own order and see live status history', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     final order = _customerOrder();
     final service = _FakeOrderService(order);
     final orders = OrderProvider(service: service);
@@ -46,12 +53,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
     expect(service.requestedUserId, 'customer-1');
     expect(find.text(order.id), findsOneWidget);
     expect(find.text('Confirmed'), findsWidgets);
     await tester.tap(find.text('View details'));
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
     expect(find.text('Order status'), findsOneWidget);
     expect(find.text('Preparing'), findsOneWidget);
     expect(find.text('11/30'), findsOneWidget);

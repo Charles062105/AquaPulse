@@ -1,24 +1,24 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'app/app.dart';
-import 'features/authentication/providers/auth_provider.dart';
-import 'features/admin/providers/admin_order_provider.dart';
-import 'features/cart/providers/cart_provider.dart';
-import 'features/delivery_slots/providers/delivery_slot_provider.dart';
-import 'features/orders/providers/order_provider.dart';
-import 'features/products/providers/product_provider.dart';
-import 'firebase_options.dart';
-import 'services/auth_service.dart';
-import 'services/admin_order_service.dart';
-import 'services/delivery_slot_service.dart';
-import 'services/firestore_order_service.dart';
-import 'services/product_service.dart';
-import 'services/users_service.dart';
+import 'package:aquera/app/app.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/features/admin/admin_order_provider.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
+import 'package:aquera/features/delivery/delivery_slot_provider.dart';
+import 'package:aquera/features/orders/order_provider.dart';
+import 'package:aquera/features/products/product_provider.dart';
+import 'package:aquera/firebase_options.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/admin_order_service.dart';
+import 'package:aquera/core/services/delivery_slot_service.dart';
+import 'package:aquera/core/services/firestore_order_service.dart';
+import 'package:aquera/core/services/product_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +37,12 @@ Future<void> main() async {
   final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
 
   if (useFirebaseEmulators) {
-    final host = defaultTargetPlatform == TargetPlatform.android
+    const emulatorHostOverride = String.fromEnvironment(
+      'AQUERA_FIREBASE_EMULATOR_HOST',
+    );
+    final host = emulatorHostOverride.isNotEmpty
+        ? emulatorHostOverride
+        : defaultTargetPlatform == TargetPlatform.android
         ? '10.0.2.2'
         : '127.0.0.1';
     await firebaseAuth.useAuthEmulator(host, 9099);

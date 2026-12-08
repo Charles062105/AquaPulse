@@ -1,15 +1,38 @@
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/features/cart/providers/cart_provider.dart';
-import 'package:aquera/features/profile/presentation/profile_page.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/services/auth_service.dart';
-import 'package:aquera/services/users_service.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
+import 'package:aquera/features/profile/profile_page.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('profile remains usable at narrow width and 1.3x text scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final users = _FakeUsersGateway();
+    final auth = _authProvider(users);
+    addTearDown(auth.dispose);
+
+    await tester.pumpWidget(_app(auth));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save profile'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('profile rejects an invalid name before saving', (tester) async {
     final users = _FakeUsersGateway();
     final auth = _authProvider(users);

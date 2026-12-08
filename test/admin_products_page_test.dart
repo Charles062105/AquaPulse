@@ -1,10 +1,10 @@
-import 'package:aquera/features/admin/presentation/admin_products_page.dart';
-import 'package:aquera/features/products/providers/product_provider.dart';
-import 'package:aquera/models/product.dart';
-import 'package:aquera/services/product_service.dart';
-import 'package:aquera/services/product_image_uploader.dart';
+import 'package:aquera/features/admin/admin_products_page.dart';
+import 'package:aquera/features/products/product_provider.dart';
+import 'package:aquera/core/models/product.dart';
+import 'package:aquera/core/services/product_service.dart';
+import 'package:aquera/core/services/product_image_uploader.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -14,8 +14,10 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final provider = ProductProvider(
       service: _FakeProductService(

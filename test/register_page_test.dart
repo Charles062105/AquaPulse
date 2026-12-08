@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:aquera/app/routes.dart';
-import 'package:aquera/features/authentication/presentation/register_page.dart';
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/services/auth_service.dart';
-import 'package:aquera/services/philippine_location_service.dart';
-import 'package:aquera/services/users_service.dart';
+import 'package:aquera/features/auth/register_page.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/philippine_location_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -133,12 +133,35 @@ void main() {
     await tester.tap(find.text('Create Account'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Create account?'), findsOneWidget);
+    expect(auth.registerCalls, 0);
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
     expect(auth.registerCalls, 1);
     expect(auth.lastEmail, 'maria@example.com');
 
     expect(users.createdProfile?.name, 'Maria Clara');
     expect(users.createdProfile?.address.isEmpty, isTrue);
     expect(users.createdProfile?.address.country, 'Philippines');
+  });
+
+  testWidgets('cancelling account confirmation does not register', (
+    tester,
+  ) async {
+    await pumpRegister(tester);
+    await _enterRequiredFields(tester);
+
+    await tester.ensureVisible(find.text('Create Account'));
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create account?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(auth.registerCalls, 0);
+    expect(find.text('Create Your Account'), findsOneWidget);
   });
 
   testWidgets('province and city changes clear dependent selections', (
@@ -177,6 +200,10 @@ void main() {
 
     await tester.ensureVisible(find.text('Create Account'));
     await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create account?'), findsOneWidget);
+    await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
     expect(users.createdProfile?.address, isNotNull);

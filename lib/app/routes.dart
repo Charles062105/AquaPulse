@@ -1,24 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../features/authentication/presentation/login_page.dart';
-import '../features/authentication/presentation/register_page.dart';
-import '../features/admin/presentation/admin_dashboard_page.dart';
-import '../features/admin/presentation/admin_order_detail_page.dart';
-import '../features/admin/presentation/admin_orders_page.dart';
-import '../features/admin/presentation/admin_products_page.dart';
-import '../features/admin/presentation/admin_transactions_page.dart';
-import '../features/admin/presentation/admin_delivery_slots_page.dart';
-import '../features/cart/presentation/cart_page.dart';
-import '../features/checkout/presentation/checkout_page.dart';
-import '../features/home/presentation/home_page.dart';
-import '../features/orders/presentation/order_detail_page.dart';
-import '../features/orders/presentation/order_history_page.dart';
-import '../features/products/presentation/product_detail_page.dart';
-import '../features/products/presentation/product_list_page.dart';
-import '../features/profile/presentation/profile_page.dart';
-import '../models/product.dart';
-import 'auth_gate.dart';
-import 'placeholder_page.dart';
+import 'package:aquera/features/auth/register_page.dart';
+import 'package:aquera/features/admin/admin_dashboard_page.dart';
+import 'package:aquera/features/admin/admin_order_detail_page.dart';
+import 'package:aquera/features/admin/admin_orders_page.dart';
+import 'package:aquera/features/admin/admin_products_page.dart';
+import 'package:aquera/features/admin/admin_transactions_page.dart';
+import 'package:aquera/features/admin/admin_delivery_slots_page.dart';
+import 'package:aquera/features/cart/cart_page.dart';
+import 'package:aquera/features/checkout/checkout_page.dart';
+import 'package:aquera/features/home/home_page.dart';
+import 'package:aquera/features/orders/order_detail_page.dart';
+import 'package:aquera/features/orders/order_history_page.dart';
+import 'package:aquera/features/products/product_detail_page.dart';
+import 'package:aquera/features/products/product_list_page.dart';
+import 'package:aquera/features/profile/profile_page.dart';
+import 'package:aquera/core/models/product.dart';
+import 'package:aquera/app/auth_gate.dart';
+import 'package:aquera/app/placeholder_page.dart';
 
 class AppRoutes {
   static const login = '/login';
@@ -39,7 +38,7 @@ class AppRoutes {
   static const adminDeliverySlots = '/admin/delivery-slots';
 
   static Map<String, WidgetBuilder> get routes => {
-    login: (_) => const LoginPage(),
+    login: (_) => const AuthenticationGate(),
     register: (_) => const RegisterPage(),
     home: (_) => const AuthenticatedRoute(child: HomePage()),
     products: (_) => const AuthenticatedRoute(child: ProductListPage()),
@@ -55,7 +54,7 @@ class AppRoutes {
     },
     cart: (_) => const AuthenticatedRoute(child: CartPage()),
     checkout: (_) => const AuthenticatedRoute(child: CheckoutPage()),
-    orders: (_) => AuthenticatedRoute(child: OrderHistoryPage()),
+    orders: (_) => const AuthenticatedRoute(child: OrderHistoryPage()),
     orderDetail: (context) {
       final orderId = ModalRoute.of(context)?.settings.arguments;
       if (orderId is! String || orderId.isEmpty) {

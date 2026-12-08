@@ -1,6 +1,6 @@
-import 'package:aquera/features/delivery_slots/providers/delivery_slot_provider.dart';
-import 'package:aquera/models/delivery_slot.dart';
-import 'package:aquera/services/delivery_slot_service.dart';
+import 'package:aquera/features/delivery/delivery_slot_provider.dart';
+import 'package:aquera/core/models/delivery_slot.dart';
+import 'package:aquera/core/services/delivery_slot_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import 'package:aquera/models/delivery_slot.dart';
+import 'package:aquera/core/models/delivery_slot.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,6 +7,11 @@ void main() {
     final date = DateTime(2026, 12, 4, 9, 15);
 
     expect(DeliverySlot.idFor(date), '2026-12-04-09:15');
+    expect(
+      DeliverySlot.scheduleLabel(DeliverySlot.idFor(date)),
+      '2026-12-04 at 09:15',
+    );
+    expect(DeliverySlot.scheduleLabel('not-a-slot'), 'not-a-slot');
   });
 
   test('round trips slot capacity and open state', () {

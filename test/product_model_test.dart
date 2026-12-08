@@ -1,4 +1,4 @@
-import 'package:aquera/models/product.dart';
+import 'package:aquera/core/models/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

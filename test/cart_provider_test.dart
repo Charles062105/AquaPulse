@@ -1,4 +1,4 @@
-import 'package:aquera/features/cart/providers/cart_provider.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

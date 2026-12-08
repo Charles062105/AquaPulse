@@ -51,6 +51,8 @@ android {
     }
 
     defaultConfig {
+        // Keep this aligned with the Firebase Android app in google-services.json.
+        // The Kotlin namespace stays com.aquera; the installed id is com.example.aquera.
         applicationId = "com.example.aquera"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

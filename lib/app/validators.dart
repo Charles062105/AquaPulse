@@ -11,6 +11,16 @@ class Validators {
     return null;
   }
 
+  static String? namePart(String? value, {required String label}) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'Enter $label.';
+    if (name.length > 40) return 'Use 40 characters or fewer.';
+    if (!_fullNamePattern.hasMatch(name)) {
+      return 'Use letters, spaces, hyphens, or apostrophes only.';
+    }
+    return null;
+  }
+
   static String? fullName(String? value) {
     final name = value?.trim() ?? '';
     if (name.isEmpty) return 'Enter your full name.';

@@ -1,7 +1,7 @@
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/services/auth_service.dart';
-import 'package:aquera/services/users_service.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter_test/flutter_test.dart';
 

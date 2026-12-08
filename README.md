@@ -65,6 +65,17 @@ flutter run --dart-define=AQUERA_USE_FIREBASE_EMULATORS=true
 The app connects to ports 9099 (Auth) and 8080 (Firestore). Android emulators
 use `10.0.2.2`; other targets use loopback.
 
+To run on a physical Android device, use the development computer's LAN IP as
+the emulator host (ensure the device and computer share a network and that the
+local firewall allows ports 9099 and 8080):
+
+```powershell
+flutter run --dart-define=AQUERA_USE_FIREBASE_EMULATORS=true --dart-define=AQUERA_FIREBASE_EMULATOR_HOST=192.168.1.10
+```
+
+Replace `192.168.1.10` with the development computer's actual LAN IP. The
+host override is only used when emulator mode is enabled.
+
 ## Implemented workflows and limits
 
 The app currently supports customer profiles, product catalog and search,

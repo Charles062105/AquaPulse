@@ -3,10 +3,11 @@
 ## Application layers
 
 - `lib/app/` owns app startup UI, named routes, shared constants, and validators.
-- `lib/models/` contains typed Firestore-facing entities.
-- `lib/services/` wraps Firebase Authentication and Firestore operations.
-- `lib/features/<feature>/providers/` contains Provider state for each feature.
-- `lib/features/<feature>/presentation/` contains feature screens.
+- `lib/core/models/` contains typed Firestore-facing entities.
+- `lib/core/services/` wraps Firebase Authentication, Firestore, and platform
+  integrations.
+- `lib/features/<feature>/` contains feature screens and Provider state
+  colocated by feature.
 
 `main.dart` initializes Firebase before rendering the app. It uses
 `DefaultFirebaseOptions.currentPlatform` and creates the Auth and Firestore
@@ -15,7 +16,9 @@ compile-time flag defaults to `false`. When enabled, startup uses a named
 `aquera-emulator` app with project ID `demo-aquera`, connects Auth to port
 `9099` and Firestore to port `8080`, and selects `10.0.2.2` for the Android
 emulator or `127.0.0.1` for other targets. The flag does not change the normal
-Firebase configuration when it is disabled.
+Firebase configuration when it is disabled. `AQUERA_FIREBASE_EMULATOR_HOST`
+can override the host in emulator mode, for example to use the development
+computer's LAN IP when testing from a physical Android device.
 
 The root `MultiProvider` injects the app-bound Firebase services into
 `AuthProvider`, `ProductProvider`, `OrderProvider`, `AdminOrderProvider`, and

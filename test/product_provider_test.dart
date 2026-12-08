@@ -1,6 +1,6 @@
-import 'package:aquera/features/products/providers/product_provider.dart';
-import 'package:aquera/models/product.dart';
-import 'package:aquera/services/product_service.dart';
+import 'package:aquera/features/products/product_provider.dart';
+import 'package:aquera/core/models/product.dart';
+import 'package:aquera/core/services/product_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,27 +1,64 @@
 import 'dart:async';
 
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/features/cart/providers/cart_provider.dart';
-import 'package:aquera/features/checkout/presentation/checkout_page.dart';
-import 'package:aquera/features/delivery_slots/providers/delivery_slot_provider.dart';
-import 'package:aquera/features/orders/providers/order_provider.dart';
-import 'package:aquera/features/products/providers/product_provider.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/models/cart_item.dart';
-import 'package:aquera/models/delivery_slot.dart';
-import 'package:aquera/models/order.dart';
-import 'package:aquera/models/product.dart';
-import 'package:aquera/services/auth_service.dart';
-import 'package:aquera/services/delivery_slot_service.dart';
-import 'package:aquera/services/firestore_order_service.dart';
-import 'package:aquera/services/product_service.dart';
-import 'package:aquera/services/users_service.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
+import 'package:aquera/features/checkout/checkout_page.dart';
+import 'package:aquera/features/delivery/delivery_slot_provider.dart';
+import 'package:aquera/features/orders/order_provider.dart';
+import 'package:aquera/features/products/product_provider.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/models/cart_item.dart';
+import 'package:aquera/core/models/delivery_slot.dart';
+import 'package:aquera/core/models/order.dart';
+import 'package:aquera/core/models/product.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/delivery_slot_service.dart';
+import 'package:aquera/core/services/firestore_order_service.dart';
+import 'package:aquera/core/services/product_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('checkout stays usable on a narrow phone viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final cart = CartProvider()..add('product-1');
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, _FakeOrderService());
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Delivery'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.pumpAndSettle();
+    expect(find.text('Place order'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty checkout offers a direct route back to products', (
+    tester,
+  ) async {
+    final cart = CartProvider();
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, _FakeOrderService());
+
+    expect(find.text('Your cart is empty'), findsOneWidget);
+    expect(find.text('Browse products'), findsOneWidget);
+  });
+
   testWidgets('delivery clears a selected slot when it becomes unavailable', (
     tester,
   ) async {
@@ -72,11 +109,19 @@ void main() {
     await tester.pumpAndSettle();
 
     final refreshedSlotField = find.byKey(
-      const ValueKey('delivery-slot-field-invalid-selection'),
+      const ValueKey('delivery-slot-field'),
     );
     expect(refreshedSlotField, findsOneWidget);
     expect(
       tester.state<FormFieldState<String>>(refreshedSlotField).value,
+      isNull,
+    );
+    slotController.add([selectedSlot, otherSlot]);
+    await tester.pumpAndSettle();
+    final reopenedSlotField = find.byKey(const ValueKey('delivery-slot-field'));
+    expect(reopenedSlotField, findsOneWidget);
+    expect(
+      tester.state<FormFieldState<String>>(reopenedSlotField).value,
       isNull,
     );
     expect(orderService.createdOrder, isNull);
@@ -144,6 +189,13 @@ void main() {
   testWidgets('pickup can proceed while delivery schedules are loading', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     final cart = CartProvider()..add('product-1');
     final orderService = _FakeOrderService();
     addTearDown(cart.dispose);
@@ -154,6 +206,7 @@ void main() {
       orderService,
       slotService: _FakeDeliverySlotService(pending: true),
     );
+    expect(tester.takeException(), isNull);
 
     await _selectExistingContainers(tester, 1);
     expect(find.text('Cash on Pickup'), findsOneWidget);
@@ -206,11 +259,13 @@ void main() {
     await tester.tap(find.text('Place order'));
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
     expect(orderService.paymentMethod, Order.cashOnPickup);
     expect(orderService.fulfillment, 'Pickup');
     expect(orderService.recipientName, 'Customer');
     expect(orderService.recipientPhone, '09171234567');
     expect(cart.items, isEmpty);
+    await tester.scrollUntilVisible(find.text('Cash is due at handover'), 200);
     expect(find.text('Cash is due at handover'), findsOneWidget);
   });
 
@@ -421,6 +476,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Checkout'), findsOneWidget);
     expect(cart.items, hasLength(1));
+  });
+
+  testWidgets('checkout cannot be abandoned while an order is submitting', (
+    tester,
+  ) async {
+    final cart = CartProvider()..add('product-1');
+    final orderService = _FakeOrderService()
+      ..createOrderGate = Completer<void>();
+    addTearDown(cart.dispose);
+
+    await _pumpCheckout(tester, cart, orderService, openAsRoute: true);
+    await tester.tap(find.text('Open checkout'));
+    await tester.pumpAndSettle();
+    await _selectExistingContainers(tester, 1);
+    await tester.ensureVisible(find.text('Place order'));
+    await tester.tap(find.text('Place order'));
+    await tester.pump();
+    expect(orderService.createOrderStarted, isTrue);
+
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Go back from checkout?'), findsNothing);
+    expect(find.text('Checkout'), findsOneWidget);
+    expect(
+      find.text('Please wait while your order is being placed.'),
+      findsOneWidget,
+    );
+
+    orderService.createOrderGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(cart.items, isEmpty);
+    expect(find.text('Cash is due at handover'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('order failure shows feedback and preserves the cart', (
@@ -634,6 +724,8 @@ class _FakeOrderService implements FirestoreOrderService {
   String? deliverySlotId;
   Map<String, int>? newContainerCounts;
   Order? createdOrder;
+  Completer<void>? createOrderGate;
+  bool createOrderStarted = false;
 
   @override
   Future<Order> createOrder({
@@ -647,6 +739,8 @@ class _FakeOrderService implements FirestoreOrderService {
     String recipientPhone = '',
     String deliverySlotId = '',
   }) async {
+    createOrderStarted = true;
+    await createOrderGate?.future;
     this.fulfillment = fulfillment;
     this.paymentMethod = paymentMethod;
     this.deliveryAddress = deliveryAddress;

@@ -1,27 +1,99 @@
 import 'package:aquera/app/app.dart';
+import 'package:aquera/app/auth_gate.dart';
 import 'package:aquera/app/routes.dart';
-import 'package:aquera/features/authentication/providers/auth_provider.dart';
-import 'package:aquera/features/admin/providers/admin_order_provider.dart';
-import 'package:aquera/features/admin/presentation/admin_dashboard_page.dart';
-import 'package:aquera/features/cart/providers/cart_provider.dart';
-import 'package:aquera/features/products/providers/product_provider.dart';
-import 'package:aquera/models/app_user.dart';
-import 'package:aquera/models/cash_payment_audit.dart';
-import 'package:aquera/models/order.dart';
-import 'package:aquera/models/product.dart';
-import 'package:aquera/services/admin_order_service.dart';
-import 'package:aquera/services/auth_service.dart';
-import 'package:aquera/services/product_service.dart';
-import 'package:aquera/services/users_service.dart';
+import 'package:aquera/features/auth/auth_provider.dart';
+import 'package:aquera/features/admin/admin_order_provider.dart';
+import 'package:aquera/features/admin/admin_dashboard_page.dart';
+import 'package:aquera/features/admin/admin_orders_page.dart';
+import 'package:aquera/features/cart/cart_provider.dart';
+import 'package:aquera/features/products/product_provider.dart';
+import 'package:aquera/core/models/app_user.dart';
+import 'package:aquera/core/models/cash_payment_audit.dart';
+import 'package:aquera/core/models/order.dart';
+import 'package:aquera/core/models/product.dart';
+import 'package:aquera/core/services/admin_order_service.dart';
+import 'package:aquera/core/services/auth_service.dart';
+import 'package:aquera/core/services/product_service.dart';
+import 'package:aquera/core/services/users_service.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('admin order filters reuse the existing orders stream', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final service = _FakeAdminOrderService();
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AdminOrderProvider(
+          service: service,
+          usersService: _FakeUsersGateway(),
+        ),
+        child: const MaterialApp(home: AdminOrdersPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(service.watchOrdersCalls, 1);
+
+    await tester.enterText(find.byType(TextField), 'AQ-123');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(service.watchOrdersCalls, 1);
+
+    await tester.tap(find.byKey(const ValueKey('admin-order-status-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delivered').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(service.watchOrdersCalls, 1);
+  });
+
+  testWidgets('profile recovery does not report failure before an attempt', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) =>
+            AuthProvider(auth: _FakeAuthGateway(), users: _FakeUsersGateway()),
+        child: const MaterialApp(home: ProfileRecoveryPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Your account profile is missing. Create a customer profile to continue.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Your account profile could not be created. Check your connection and try again.',
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('signed-out app starts on login and registration is routable', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) =>
@@ -31,10 +103,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
     expect(find.text('Log in'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
+    await tester.ensureVisible(find.text('Create an account'));
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.text('Create Account'), findsOneWidget);
   });
 
@@ -213,6 +288,13 @@ void main() {
   testWidgets('admin dashboard shows order and payment statistics', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     final service = _FakeAdminOrderService(
       orders: const [
         Order(
@@ -232,6 +314,7 @@ void main() {
           userId: 'customer-2',
           items: [],
           fulfillment: 'Delivery',
+          recipientName: 'Delivery customer',
           fee: 10,
           total: 35,
           paymentMethod: Order.cashOnDelivery,
@@ -241,6 +324,7 @@ void main() {
           userId: 'customer-3',
           items: [],
           fulfillment: 'Pickup',
+          recipientName: 'Pickup customer',
           fee: 0,
           total: 20,
           paymentMethod: Order.cashOnPickup,
@@ -274,6 +358,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     Future<void> expectMetric(String label, String value) async {
       await tester.scrollUntilVisible(find.text(label), 250);
@@ -285,17 +370,46 @@ void main() {
         find.descendant(of: card, matching: find.text(value)),
         findsOneWidget,
       );
+      expect(tester.widget<Card>(card.first).color, isNotNull);
     }
 
     await expectMetric('Pickup orders', '2');
     await expectMetric('Delivery orders', '1');
     await expectMetric('Paid orders', '1');
     await expectMetric('Unpaid orders', '2');
+
+    await tester.scrollUntilVisible(find.text('Delivery customer'), 250);
+    final recentOrderCard = find
+        .ancestor(
+          of: find.text('Delivery customer'),
+          matching: find.byType(Card),
+        )
+        .first;
+    expect(
+      find.descendant(of: recentOrderCard, matching: find.text('Delivery')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: recentOrderCard, matching: find.text('Pending')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: recentOrderCard, matching: find.text('Unpaid')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('home follows the customer design and profile can sign out', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
     final authGateway = _FakeAuthGateway();
     await tester.pumpWidget(
       MultiProvider(
@@ -322,9 +436,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     expect(find.text('Clean Water.\nDelivered to You!'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    await tester.scrollUntilVisible(
+      find.text('Featured products'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Featured products'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -438,11 +557,15 @@ class _FakeProductService implements ProductService {
 
 class _FakeAdminOrderService implements AdminOrderService {
   final List<Order> orders;
+  int watchOrdersCalls = 0;
 
   _FakeAdminOrderService({this.orders = const []});
 
   @override
-  Stream<List<Order>> watchOrders() => Stream.value(orders);
+  Stream<List<Order>> watchOrders() {
+    watchOrdersCalls += 1;
+    return Stream.value(orders);
+  }
 
   @override
   Future<CashPaymentAudit?> getCashPaymentAudit(String actionId) async => null;

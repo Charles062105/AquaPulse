@@ -15,9 +15,9 @@ dashboard.
 
 **Step 2: Home Page Navigation**
 
-The home page welcomes the signed-in customer and provides a search field,
-shortcuts for water refills and home delivery, featured products, and a link to
-**My Orders**. Customers can use the bottom navigation bar to open **Home**,
+The home page welcomes the signed-in customer and provides search and category
+filters, featured products, and a link to **My Orders**. Customers can use the
+bottom navigation bar to open **Home**,
 **Products**, **Cart**, **Orders**, or **Profile**. The profile icon in the
 app bar also opens the profile page.
 
@@ -185,7 +185,7 @@ and its screenshot on the right.
 | --- | --- |
 | **Login** — This page appears when a signed-out user opens the app, allowing customers and administrators to sign in, reset a password, or continue with Google. | Capture needed: `screenshots/customer/login.png` |
 | **Registration** — This page appears when a new user chooses to create an account, collecting the contact details and optional address information needed for a customer profile. | Capture needed: `screenshots/customer/register.png` |
-| **Home** — This page appears after a customer signs in, welcoming them and providing shortcuts to browse products, find services, and view orders. | Capture needed: `screenshots/customer/home.png` |
+| **Home** — This page appears after a customer signs in, welcoming them and providing product discovery and order-history shortcuts. | Capture needed: `screenshots/customer/home.png` |
 | **Products** — This page displays the available product catalog and lets customers search, filter, inspect refills, and add products to the cart. | Capture needed: `screenshots/customer/products.png` |
 | **Product details** — This page displays information about a selected product and lets the customer add it to the cart. | Capture needed: `screenshots/customer/product-details.png` |
 | **Cart** — This page displays selected products and quantities, lets customers update or remove items, and provides a way to start checkout. | Capture needed: `screenshots/customer/cart.png` |

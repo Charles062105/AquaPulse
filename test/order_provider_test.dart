@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
-import 'package:aquera/features/orders/providers/order_provider.dart';
-import 'package:aquera/models/cart_item.dart';
-import 'package:aquera/models/order.dart';
-import 'package:aquera/services/firestore_order_service.dart';
+import 'package:aquera/features/orders/order_provider.dart';
+import 'package:aquera/core/models/cart_item.dart';
+import 'package:aquera/core/models/order.dart';
+import 'package:aquera/core/services/firestore_order_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'routes.dart';
+import 'package:aquera/app/app_widgets.dart';
+import 'package:aquera/app/routes.dart';
 
 class AdminNavigationBar extends StatelessWidget {
   final int selectedIndex;
@@ -18,11 +19,12 @@ class AdminNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NavigationBar(
     selectedIndex: selectedIndex,
-    onDestinationSelected: (index) {
-      if (index == selectedIndex) return;
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(_routes[index], (route) => route.isFirst);
-    },
+    onDestinationSelected: (index) => navigateTopLevelDestination(
+      context,
+      routes: _routes,
+      index: index,
+      selectedIndex: selectedIndex,
+    ),
     destinations: const [
       NavigationDestination(
         icon: Icon(Icons.dashboard_outlined),

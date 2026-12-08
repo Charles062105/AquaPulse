@@ -232,9 +232,8 @@ changes to live Firebase data.
 
 The test cases below follow the customer/admin and white-box/black-box
 categories in the supplied system-documentation reference. Status reflects the
-latest local baseline run on 2026-11-30 against a worktree with pre-existing
-local modifications, not a pristine baseline commit. It is not a production or
-device-test claim.
+latest local validation run on 2026-12-07 against the modified worktree; it is
+not a pristine baseline commit, production check, or device-test claim.
 
 ### Test method and result rules
 
@@ -246,8 +245,11 @@ not mean production behavior was verified. No statement- or branch-coverage
 percentage is claimed because an instrumented coverage report was not used for
 this case inventory.
 
-The Flutter suite was rerun on 2026-11-30: 90 tests passed. The Firestore
-emulator suite was rerun on 2026-11-30: 22 tests passed.
+The Flutter suite was rerun on 2026-12-07: 108 tests passed. The Firestore
+emulator suite was rerun on 2026-12-07 against local project `demo-aquera`:
+23 tests passed. Mobile layout tests exercise 320–360 × 640–800 viewports,
+including 1.3× text scale on checkout, cart, order history/details, and admin
+screens. These local runs did not deploy changes to a Firebase project.
 
 ### Customer white-box test cases
 
@@ -270,6 +272,7 @@ emulator suite was rerun on 2026-11-30: 22 tests passed.
 | CWB-15 | Order failure handling | Preserve customer state when order creation fails | Fake order service returns an error | Submit checkout | Error appears, success does not, and cart is preserved | Checkout widget test passed | Pass |
 | CWB-16 | Order snapshot and lifecycle | Preserve purchase-time values and reject invalid transitions | Order model fixtures are available | Round-trip item/container data and attempt transitions | Snapshot remains stable; invalid transition is rejected | Order model tests passed | Pass |
 | CWB-17 | Customer route authorization | Prevent signed-out/customer access to admin pages | Signed-out and customer profiles are available | Navigate to admin routes | Admin pages remain inaccessible | Widget tests passed | Pass |
+| CWB-18 | Checkout submission navigation | Keep an in-flight order visible until its result is known | Checkout uses a delayed order-service response | Start order submission and invoke Android back before resolving the response | Checkout stays open with wait feedback; successful submission reaches confirmation | Checkout widget regression test passed | Pass |
 
 ### Firestore rules white-box test cases
 

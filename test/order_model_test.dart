@@ -1,4 +1,4 @@
-import 'package:aquera/models/order.dart';
+import 'package:aquera/core/models/order.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
